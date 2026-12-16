@@ -22,3 +22,6 @@ body:has(.usb-workspace) #devlist{display:none}
 @media (max-width:900px){
 body.menu-open .sidebar{display:flex;z-index:60;width:240px;box-shadow:0 0 0 100vmax #0006;overflow-y:auto}
 }
+.voice-button{display:inline-flex;width:auto;align-self:end;margin-top:2px;padding:5px 9px}.qItem input{flex:1;min-width:100px}.qItem input.qty,.qItem input.price{flex:0 1 120px}
+@media print{body:has(.quote-print) .sidebar,body:has(.quote-print) .topbar{display:none}}
+.voice-button{width:auto!important;justify-self:start;align-self:start;padding:4px 10px;font-size:15px;line-height:1.2;margin-top:4px}.voice-button.escuchando,.voice-button.active,.voice-button.listening{background:#dc2626;color:#fff;border-color:#dc2626}

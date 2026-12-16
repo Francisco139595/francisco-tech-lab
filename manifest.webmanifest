@@ -1,6 +1,6 @@
 {
-  "name": "Taller Móvil",
-  "short_name": "Taller",
+  "name": "Francisco Tech Lab",
+  "short_name": "Tech Lab",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
