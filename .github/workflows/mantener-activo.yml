@@ -1,5 +1,5 @@
 # Hace una consulta pequeña a Supabase cada 3 días para que el proyecto gratis no se pause por inactividad.
-# Usa la clave pública (anon) que ya está en config.js; por las reglas de seguridad no puede ver ni guardar datos.
+# Usa la clave publicable que ya está en config.js; por las reglas de seguridad no puede ver ni guardar datos.
 name: Mantener Supabase activo
 on:
   schedule:
@@ -15,7 +15,7 @@ jobs:
       - name: Consulta a Supabase
         run: |
           URL=$(grep -o 'https://[a-z0-9]*\.supabase\.co' config.js | head -1)
-          KEY=$(grep -o 'eyJ[A-Za-z0-9._-]*' config.js | head -1)
-          code=$(curl -s -o /dev/null -w "%{http_code}" "$URL/rest/v1/clientes?select=id&limit=1" -H "apikey: $KEY" -H "Authorization: Bearer $KEY")
+          KEY=$(grep -o 'sb_publishable_[A-Za-z0-9_-]*' config.js | head -1)
+          code=$(curl -s -o /dev/null -w "%{http_code}" "$URL/rest/v1/clientes?select=id&limit=1" -H "apikey: $KEY")
           echo "Respuesta de Supabase: $code"
           test "$code" = "200"
