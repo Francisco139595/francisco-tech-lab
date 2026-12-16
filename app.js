@@ -163,8 +163,6 @@ $('#orderEntryAI').onclick=async()=>{let text=$('#entryText').value.trim();if(!t
 // Clientes guardados en cotizaciones: sugerencias al escribir y relleno del contacto.
 const _quoteFormClients=quoteForm;quoteForm=async function(id){await _quoteFormClients(id);const input=$('#qCliente');if(!input)return;let clients=[];try{clients=await api('/api/clientes')}catch{return}if(!clients.length)return;const list=document.createElement('datalist');list.id='qClientesList';list.innerHTML=clients.map(c=>`<option value="${esc(c.nombre||'')}">${esc(c.telefono||'')}</option>`).join('');input.after(list);input.setAttribute('list','qClientesList');input.placeholder='Escribe para buscar tus clientes';const fill=()=>{const c=clients.find(x=>(x.nombre||'').trim().toLowerCase()===input.value.trim().toLowerCase());if(c&&!$('#qContacto').value.trim())$('#qContacto').value=c.telefono||c.email||''};input.addEventListener('change',fill);input.addEventListener('input',fill)};
 
-// Mostrar todas las pestañas extra (precio, proyectos) al cargar con sesión.
-if(window.Nube?.session)initTabs();
 
 // Cotización por WhatsApp con el mismo estilo del ticket de reparación.
 function quoteMessage(q){const nombre=String(q.cliente_nombre||'').trim().split(/\s+/)[0]||'',tipo=equipoTipos[q.tipo_equipo]||q.tipo_equipo||'',equipo=[tipo,q.marca,q.modelo].filter(x=>String(x||'').trim()).join(' '),items=(Array.isArray(q.conceptos)?q.conceptos:[]).filter(c=>String(c.descripcion||'').trim()||Number(c.precio_unitario)),opciones=Array.isArray(q.opciones)?q.opciones:[],money=n=>'$'+Number(n||0).toLocaleString('es-MX',{minimumFractionDigits:2,maximumFractionDigits:2}),total=q.total!=null?Number(q.total):items.reduce((a,c)=>a+Number(c.cantidad||1)*Number(c.precio_unitario||0),0),dias=Number(q.vigencia_dias||15),base=q.creado?new Date(q.creado):new Date(),vence=new Date(base.getFullYear(),base.getMonth(),base.getDate()+dias).toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'numeric'});let m=`*Francisco Tech Lab* — Cotización${q.id?' COT-'+String(q.id).padStart(4,'0'):''}\n`;if(nombre)m+=`Hola ${nombre} 👋\n`;if(equipo)m+=`Equipo: ${equipo}\n`;if(opciones.length){m+='📋 Opciones:\n'+opciones.map((o,i)=>`📱 *Opción ${i+1} – ${String(o.nombre||'Alternativa').trim()}*: ${money(o.precio)} (garantía ${String(o.garantia||'no especificada')})${String(o.detalle||'').trim()?`\n   ${String(o.detalle).trim()}`:''}`).join('\n')+'\nResponde con el número de la opción que prefieras ✅\n'}else{if(items.length)m+='📋 Detalle:\n'+items.map(c=>{const n=Number(c.cantidad||1);return `• ${String(c.descripcion||'Concepto').trim()}${n!==1?` (x${n})`:''} — ${money(n*Number(c.precio_unitario||0))}`}).join('\n')+'\n';m+=`*Total: ${money(total)} MXN*\n`}m+=`📅 Válida hasta: ${vence} (${dias} días)\n`;if(String(q.notas||'').trim())m+=`📝 ${String(q.notas).trim()}\n`;if(!opciones.length)m+='Para aceptarla, responde a este mensaje ✅\n';m+='(Gracias por tu confianza 🙌)';return m}
@@ -201,3 +199,8 @@ const _cargarCreditosDetalle=cargarCreditosIA;cargarCreditosIA=async function(){
 
 // Evita error si la lista de cotizaciones ya no está en pantalla (p. ej. al abrir el formulario).
 const _renderQuotesSafe=renderQuotes;renderQuotes=function(){if(!$('#quoteRows'))return;return _renderQuotesSafe()};
+
+// IMPORTANTE: debe ir al FINAL del archivo, después de todos los wrappers de initTabs
+// (precio, proyectos, impresiones 3D), para que todas las pestañas aparezcan al abrir.
+if(window.Nube?.session)initTabs();
+setTimeout(()=>{if(window.Nube?.session)initTabs()},1500);
