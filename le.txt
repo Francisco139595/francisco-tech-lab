@@ -1,0 +1,106 @@
+# Francisco Tech Lab - ESTRES EXIGENTE (Linux): procesador 100% + RAM (90% de la libre) + temperaturas.
+#   curl -s francisco139595.github.io/francisco-tech-lab/le.txt | python3 - CODIGO MINUTOS
+import glob, json, math, multiprocessing as mp, os, re, sys, time, urllib.request, datetime
+
+def rd(p):
+    try: return open(p).read().strip()
+    except Exception: return ''
+
+def bloque():
+    x = 0.0
+    for i in range(1, 200000): x += math.sqrt(i) * math.sin(i)
+    return x
+
+def cpu_hilo(parar, ops, err):
+    ref = bloque()
+    while not parar.value:
+        if bloque() != ref:
+            with err.get_lock(): err.value += 1
+        with ops.get_lock(): ops.value += 1
+
+def ram_hilo(mb, parar, reservados, pasadas, errores, avance):
+    CH = 256 * 1048576; B = []
+    try:
+        for _ in range(mb // 256): B.append(bytearray(CH)); reservados.value += 256
+    except MemoryError: pass
+    INV = bytes(255 - i for i in range(256)); p = 0
+    while not parar.value and B:
+        base = os.urandom(1048576)
+        if p % 2: base = base.translate(INV)
+        blk = base * 256
+        for b, a in enumerate(B):
+            if parar.value: break
+            a[:] = blk; avance.value = (b + 1) * 50 / len(B)
+        for b, a in enumerate(B):
+            if parar.value: break
+            if a != blk:
+                m = memoryview(a)
+                with errores.get_lock(): errores.value += sum(1 for j in range(256) if m[j*1048576:(j+1)*1048576] != blk[j*1048576:(j+1)*1048576])
+            avance.value = 50 + (b + 1) * 50 / len(B)
+        if not parar.value: p += 1; pasadas.value = p
+
+def temp():
+    for hw in glob.glob('/sys/class/hwmon/hwmon*'):
+        if rd(hw + '/name') in ('coretemp', 'k10temp', 'zenpower', 'cpu_thermal'):
+            v = [int(rd(f)) for f in glob.glob(hw + '/temp*_input') if rd(f).isdigit()]
+            if v: return round(max(v) / 1000, 1)
+    v = [int(rd(z + '/temp')) for z in glob.glob('/sys/class/thermal/thermal_zone*') if rd(z + '/temp').lstrip('-').isdigit()]
+    return round(max(v) / 1000, 1) if v else None
+
+def frec():
+    cur = [int(rd(f)) for f in glob.glob('/sys/devices/system/cpu/cpu*/cpufreq/scaling_cur_freq') if rd(f).isdigit()]
+    mx = [int(rd(f)) for f in glob.glob('/sys/devices/system/cpu/cpu*/cpufreq/cpuinfo_max_freq') if rd(f).isdigit()]
+    return round(sum(cur) / len(cur) * 100 / max(mx)) if cur and mx else None
+
+if __name__ == '__main__':
+    c = re.sub(r'[^A-Za-z0-9]', '', sys.argv[1] if len(sys.argv) > 1 else input('Codigo de la orden: ')).upper().replace('O', '0')
+    m = float(sys.argv[2]) if len(sys.argv) > 2 else 10
+    base = 'https://francisco139595.github.io/francisco-tech-lab/'
+    cfg = urllib.request.urlopen(base + 'config.js').read().decode()
+    url = re.search(r"supabaseUrl\s*:\s*['\"]([^'\"]+)", cfg).group(1).rstrip('/')
+    key = re.search(r"supabasePublishableKey\s*:\s*['\"]([^'\"]+)", cfg).group(1)
+    H = {'apikey': key, 'x-prueba-token': c}
+    def leer():
+        r = json.load(urllib.request.urlopen(urllib.request.Request(f'{url}/rest/v1/pruebas?token=eq.{c}&select=dispositivo', headers=H)))
+        return r[0] if r else None
+    def mandar(es):
+        try:
+            row = leer(); d = (row or {}).get('dispositivo') or {}; d['estres'] = es
+            urllib.request.urlopen(urllib.request.Request(f'{url}/rest/v1/pruebas?token=eq.{c}', method='PATCH', data=json.dumps({'dispositivo': d}).encode(),
+                                   headers={**H, 'Content-Type': 'application/json', 'Prefer': 'return=minimal'}))
+        except Exception: pass
+    if not leer(): sys.exit('Codigo no valido o caducado. Genera otro desde la orden.')
+    mi = rd('/proc/meminfo')
+    libre = int(re.search(r'MemAvailable:\s+(\d+)', mi).group(1)) // 1024; total = round(int(re.search(r'MemTotal:\s+(\d+)', mi).group(1)) / 1048576, 1)
+    mb = max(256, int(libre * 0.9 - 512) // 256 * 256); hilos = os.cpu_count()
+    X = mp.get_context('fork')
+    parar = X.Value('b', 0); ops = X.Value('q', 0); ecpu = X.Value('q', 0); res = X.Value('q', 0); pas = X.Value('i', 0); eram = X.Value('q', 0); av = X.Value('d', 0)
+    tIni, fIni = temp(), frec()
+    print(f'\nESTRES EXIGENTE {m:g} min: {hilos} hilos al 100% + RAM {mb/1024:.1f} GB (90% de la libre; total {total} GB)')
+    print('La computadora se pondra lenta y caliente: es normal. Ctrl+C para cancelar.\n')
+    P = [X.Process(target=cpu_hilo, args=(parar, ops, ecpu), daemon=True) for _ in range(hilos)]
+    P.append(X.Process(target=ram_hilo, args=(mb, parar, res, pas, eram, av), daemon=True))
+    for p in P: p.start()
+    t0 = time.time(); fin = t0 + m * 60; T, F = [], []; ult = 0
+    def estado(e):
+        tv = [x for x in T if x is not None]; fv = [x for x in F if x is not None]
+        return {'estado': e, 'minutos': m, 'hilos': hilos, 'ram_mb': res.value, 'ram_total_gb': total, 'ram_pasadas': pas.value, 'ram_errores': eram.value,
+                'cpu_errores': ecpu.value, 'temp_ini': tIni, 'temp_ahora': tv[-1] if tv else None, 'temp_max': max(tv) if tv else None,
+                'temp_prom': round(sum(tv) / len(tv), 1) if tv else None, 'temps': tv[-120:], 'frec_ini': fIni, 'frec_ahora': fv[-1] if fv else None,
+                'frec_fin': round(sum(fv[-15:]) / len(fv[-15:])) if fv else None, 'transcurrido': int(time.time() - t0),
+                'sensor': 'coretemp' if tIni else 'sin sensor', 'actualizado': datetime.datetime.now().isoformat(timespec='seconds')}
+    e = 'fin'
+    try:
+        while time.time() < fin:
+            time.sleep(2); t, f = temp(), frec(); T.append(t); F.append(f); r = max(0, int(fin - time.time()))
+            print(f'\r{r//60:02d}:{r%60:02d} restantes | temp {t} C | velocidad {f}% | RAM {res.value/1024:.1f} GB pasada {pas.value+1} ({av.value:.0f}%) | errores RAM {eram.value} CPU {ecpu.value}   ', end='', flush=True)
+            if time.time() - ult >= 10: mandar(estado('corriendo')); ult = time.time()
+    except KeyboardInterrupt: e = 'cancelado'
+    finally:
+        parar.value = 1; time.sleep(2)
+        for p in P: p.terminate()
+        r = estado(e); mandar(r)
+        print(f"\n\nTemperatura: inicio {r['temp_ini']} C, maxima {r['temp_max']} C, promedio {r['temp_prom']} C")
+        print(f"Velocidad del procesador: inicio {r['frec_ini']}%, al final {r['frec_fin']}%")
+        print(f"RAM: {r['ram_mb']/1024:.1f} GB, {r['ram_pasadas']} pasadas completas, {r['ram_errores']} errores | CPU: {r['cpu_errores']} errores")
+        print('Listo: los resultados ya llegaron a la orden.')

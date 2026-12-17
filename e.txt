@@ -1,0 +1,109 @@
+# Francisco Tech Lab - ESTRES EXIGENTE: procesador al 100% + RAM (90% de la libre) + temperaturas.
+# Uso (PowerShell):  $c='XXXX-XXXX'; $m=10; irm francisco139595.github.io/francisco-tech-lab/e.txt | iex
+$ErrorActionPreference = 'SilentlyContinue'
+$ProgressPreference = 'SilentlyContinue'
+if (-not $c) { $c = Read-Host 'Codigo de la orden (XXXX-XXXX)' }
+$c = ($c -replace '[^A-Za-z0-9]', '').ToUpper() -replace 'O', '0'
+if (-not $m) { $m = 10 }; $m = [int]$m
+if (-not [Environment]::Is64BitProcess) { Write-Host 'Abre la Terminal o PowerShell normal (64 bits), no la de x86.' -ForegroundColor Red; return }
+$base = 'https://francisco139595.github.io/francisco-tech-lab/'
+$cfg = (Invoke-WebRequest -UseBasicParsing ($base + 'config.js')).Content
+$url = [regex]::Match($cfg, "supabaseUrl\s*:\s*['""]([^'""]+)").Groups[1].Value.TrimEnd('/')
+$key = [regex]::Match($cfg, "supabasePublishableKey\s*:\s*['""]([^'""]+)").Groups[1].Value
+$h = @{ apikey = $key; 'x-prueba-token' = $c }
+function Leer { @(Invoke-RestMethod -Headers $h ($url + "/rest/v1/pruebas?token=eq.$c&select=dispositivo"))[0] }
+function Mandar($es) {
+  $row = Leer; if (-not $row) { return }
+  $d = $row.dispositivo; if (-not $d) { $d = [pscustomobject]@{} }
+  $d | Add-Member -NotePropertyName estres -NotePropertyValue $es -Force
+  $hh = $h.Clone(); $hh['Content-Type'] = 'application/json; charset=utf-8'; $hh['Prefer'] = 'return=minimal'
+  $json = @{ dispositivo = $d } | ConvertTo-Json -Depth 6 -Compress
+  Invoke-RestMethod -Method Patch -Headers $hh -Body ([Text.Encoding]::UTF8.GetBytes($json)) ($url + "/rest/v1/pruebas?token=eq.$c") | Out-Null
+}
+if (-not (Leer)) { Write-Host 'Codigo no valido o caducado. Genera otro desde la orden.' -ForegroundColor Red; return }
+
+Add-Type -TypeDefinition @'
+using System; using System.Threading;
+public static class FtlEstres {
+  public static volatile bool Parar;
+  public static long Ops, ErroresCpu, ErroresRam, MbReservados;
+  public static int Pasadas; public static double Avance;
+  static double Bloque() { double x = 0; for (int i = 1; i < 200000; i++) x += Math.Sqrt(i) * Math.Sin(i); return x; }
+  public static void Cpu(int hilos) {
+    double refv = Bloque();
+    for (int t = 0; t < hilos; t++) {
+      var th = new Thread(() => { while (!Parar) { if (Bloque() != refv) Interlocked.Increment(ref ErroresCpu); Interlocked.Increment(ref Ops); } });
+      th.IsBackground = true; th.Priority = ThreadPriority.BelowNormal; th.Start();
+    }
+  }
+  public static ulong[][] B;
+  public static void Ram(long mb) {
+    var th = new Thread(() => {
+      int n = (int)(mb / 256); var lista = new System.Collections.Generic.List<ulong[]>();
+      try { for (int i = 0; i < n; i++) { lista.Add(new ulong[33554432]); MbReservados += 256; } } catch (OutOfMemoryException) { }
+      B = lista.ToArray(); int pas = 0;
+      while (!Parar && B.Length > 0) {
+        ulong s = (ulong)(pas + 1) * 0x9E3779B97F4A7C15UL; bool inv = (pas % 2) == 1;
+        for (int b = 0; b < B.Length && !Parar; b++) { var a = B[b]; ulong k = s ^ (ulong)b;
+          for (int i = 0; i < a.Length; i++) { ulong v = ((ulong)i * 0xFF51AFD7ED558CCDUL) ^ k; a[i] = inv ? ~v : v; }
+          Avance = (b + 1) * 50.0 / B.Length; }
+        for (int b = 0; b < B.Length && !Parar; b++) { var a = B[b]; ulong k = s ^ (ulong)b; long e = 0;
+          for (int i = 0; i < a.Length; i++) { ulong v = ((ulong)i * 0xFF51AFD7ED558CCDUL) ^ k; if (a[i] != (inv ? ~v : v)) e++; }
+          if (e > 0) Interlocked.Add(ref ErroresRam, e); Avance = 50 + (b + 1) * 50.0 / B.Length; }
+        if (!Parar) { pas++; Pasadas = pas; }
+      }
+      B = null; lista = null; GC.Collect();
+    });
+    th.IsBackground = true; th.Start();
+  }
+}
+'@
+
+function Temp {
+  $z = @(Get-CimInstance Win32_PerfFormattedData_Counters_ThermalZoneInformation)
+  $v = @($z | ForEach-Object { if ($_.HighPrecisionTemperature) { $_.HighPrecisionTemperature / 10 } elseif ($_.Temperature) { $_.Temperature } } | Where-Object { $_ -gt 250 })
+  if ($v.Count) { [math]::Round((($v | Measure-Object -Maximum).Maximum) - 273.15, 1) } else { $null }
+}
+function Frec { $p = Get-CimInstance Win32_PerfFormattedData_Counters_ProcessorInformation -Filter "Name='_Total'"; if ($p) { [int]$p.PercentProcessorPerformance } else { $null } }
+
+$os = Get-CimInstance Win32_OperatingSystem
+$libre = [math]::Floor($os.FreePhysicalMemory / 1024); $total = [math]::Round($os.TotalVisibleMemorySize / 1MB, 1)
+$mb = [math]::Floor($libre * 0.9 / 256) * 256
+$hilos = [Environment]::ProcessorCount
+$tIni = Temp; $fIni = Frec
+Write-Host ''
+Write-Host "ESTRES EXIGENTE $m min: $hilos hilos al 100% + RAM $([math]::Round($mb/1024,1)) GB (90% de la libre; total $total GB)" -ForegroundColor Yellow
+Write-Host 'La computadora se pondra lenta y caliente: es normal. No la cierres. Ctrl+C para cancelar.' -ForegroundColor Yellow
+Write-Host ''
+[FtlEstres]::Cpu($hilos); [FtlEstres]::Ram($mb)
+$t0 = Get-Date; $fin = $t0.AddMinutes($m); $T = New-Object System.Collections.ArrayList; $F = New-Object System.Collections.ArrayList; $ult = $t0
+function Estado($estado) {
+  $tv = @($T | Where-Object { $_ -ne $null })
+  [ordered]@{ estado = $estado; minutos = $m; hilos = $hilos; ram_mb = [FtlEstres]::MbReservados; ram_total_gb = $total
+    ram_pasadas = [FtlEstres]::Pasadas; ram_errores = [FtlEstres]::ErroresRam; cpu_errores = [FtlEstres]::ErroresCpu
+    temp_ini = $tIni; temp_ahora = $(if ($tv.Count) { $tv[-1] } else { $null }); temp_max = $(if ($tv.Count) { ($tv | Measure-Object -Maximum).Maximum } else { $null })
+    temp_prom = $(if ($tv.Count) { [math]::Round(($tv | Measure-Object -Average).Average, 1) } else { $null })
+    temps = @($tv | Select-Object -Last 120)
+    frec_ini = $fIni; frec_ahora = $(if ($F.Count) { $F[-1] } else { $null }); frec_fin = $(if ($F.Count) { [math]::Round((@($F | Select-Object -Last 15) | Measure-Object -Average).Average) } else { $null })
+    transcurrido = [int]((Get-Date) - $t0).TotalSeconds; sensor = $(if ($tIni) { 'zona termica ACPI' } else { 'sin sensor' }); actualizado = (Get-Date).ToString('s') }
+}
+try {
+  Mandar (Estado 'corriendo')
+  while ((Get-Date) -lt $fin) {
+    Start-Sleep -Seconds 2
+    $t = Temp; $f = Frec; [void]$T.Add($t); [void]$F.Add($f)
+    $rest = $fin - (Get-Date); if ($rest.Ticks -lt 0) { $rest = [TimeSpan]::Zero }
+    $line = "{0:mm\:ss} restantes | temp {1} | velocidad {2} | RAM {3:N1} GB pasada {4} ({5:N0}%) | errores RAM {6} CPU {7}   " -f $rest, $(if ($t) { "$t C" } else { 'n/d' }), $(if ($f) { "$f%" } else { 'n/d' }), ([FtlEstres]::MbReservados / 1024), ([FtlEstres]::Pasadas + 1), [FtlEstres]::Avance, [FtlEstres]::ErroresRam, [FtlEstres]::ErroresCpu
+    Write-Host ("`r" + $line) -NoNewline
+    if (((Get-Date) - $ult).TotalSeconds -ge 10) { Mandar (Estado 'corriendo'); $ult = Get-Date }
+  }
+} finally {
+  [FtlEstres]::Parar = $true; Start-Sleep -Seconds 2
+  $r = Estado $(if ((Get-Date) -lt $fin) { 'cancelado' } else { 'fin' }); Mandar $r
+  Write-Host ''; Write-Host ''
+  Write-Host ("Temperatura: inicio {0} C, maxima {1} C, promedio {2} C" -f $r.temp_ini, $r.temp_max, $r.temp_prom)
+  Write-Host ("Velocidad del procesador: inicio {0}%, al final {1}%" -f $r.frec_ini, $r.frec_fin)
+  Write-Host ("RAM: {0:N1} GB, {1} pasadas completas, {2} errores | CPU: {3} errores" -f ($r.ram_mb / 1024), $r.ram_pasadas, $r.ram_errores, $r.cpu_errores)
+  if (-not $r.temp_ini) { Write-Host 'Esta computadora no expone su temperatura a Windows: para verla usa HWiNFO.' -ForegroundColor Yellow }
+  Write-Host 'Listo: los resultados ya llegaron a la orden.' -ForegroundColor Green
+}
