@@ -385,7 +385,7 @@ function pruebaMapTelefono(d,items){const R=d.resultados||{},A=d.auto||{},B=d.bo
 const _openTestsSolo=openTests;openTests=function(){if(!$('#repForm'))return _openTestsSolo();let d=pruebaData();pruebaModal(d.ingreso?'entrega':'ingreso',{telefono:true})};
 
 // Capturas de evidencia (táctil, líneas, multitáctil): se guardan como fotos de la orden
-const CAPTURA_NOMBRE={tactil:'táctil (cuadros)',lineas:'táctil (líneas)',multitactil:'multitáctil'};
+const CAPTURA_NOMBRE={tactil:'táctil (cuadros)',lineas:'táctil (líneas)',multitactil:'multitáctil',camara_trasera:'cámara trasera',camara_frontal:'cámara frontal',botones:'botones',gps:'GPS',sim:'SIM / señal',wifi:'Wi-Fi',bluetooth:'Bluetooth',carga:'carga y batería'};
 async function pruebaCapturas(sid,fase,caps,vistas,res){for(const [k,fecha] of Object.entries(caps||{})){if(!res[k]||vistas[k]===fecha)continue;vistas[k]=fecha;
  try{let c=await (await fetch(`/api/prueba/${sid}/captura/${k}`)).json(),blob=await (await fetch(c.img)).blob(),nombre=`Evidencia prueba ${CAPTURA_NOMBRE[k]||k} (${fase})`;
   if(typeof editing!=='undefined'&&editing){let b=await compress(blob),data=await new Promise(ok=>{let fr=new FileReader();fr.onload=()=>ok(fr.result);fr.readAsDataURL(b)});
