@@ -42,6 +42,10 @@ video{width:100%;max-height:52vh;border-radius:12px;background:#000;object-fit:c
 .row2 .bt{display:flex;gap:6px}.row2 button{padding:9px 12px}
 .toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:#000c;padding:9px 14px;border-radius:99px;font-size:13px;z-index:99;opacity:0;transition:opacity .3s}.toast.show{opacity:1}
 .hidden{display:none!important}
+.kb{display:flex;flex-direction:column;gap:5px;background:#05070c;padding:10px;border-radius:12px;overflow-x:auto}.kbf{display:flex;gap:5px}
+.kb span{flex:1;min-width:34px;padding:10px 4px;border-radius:7px;background:#26324a;text-align:center;font-size:12px;font-weight:600;transition:transform .05s}.kb span.w{flex:1.6}.kb span.sp{flex:6}
+.kb span.on{background:var(--ok)}.kb span.down{transform:scale(.9);background:#4ade80;color:#000}
+.tpArea{height:42vh;border:2px dashed #475569;border-radius:14px;display:flex;align-items:center;justify-content:center;color:var(--muted);user-select:none;touch-action:none}
 .perdida{position:fixed;top:0;left:0;right:0;z-index:200;background:#b91c1c;color:#fff;padding:12px 14px;font-weight:600;font-size:14px}
 .inicio{position:fixed;inset:0;z-index:150;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
 .inicio button{font-size:20px;padding:18px 30px}
@@ -62,11 +66,15 @@ video{width:100%;max-height:52vh;border-radius:12px;background:#000;object-fit:c
 <div id="grid" class="grid"></div>
 <div class="actions"><button id="todo" class="grow">▶ Probar todo seguido</button><button id="fin" class="primary grow">✔ Terminar</button></div>
 <div id="toast" class="toast"></div>
+<script src="config.js"></script>
 <script>
 'use strict';
 const qs=new URLSearchParams(location.search),SID=/^[0-9a-f]{32}$/.test(qs.get('s')||'')?qs.get('s'):null;
+// Modo nube (laptops/PC): la orden crea un registro con código secreto y esta página guarda ahí los resultados
+const NUBE=!SID&&/^[A-Za-z0-9_-]{16,64}$/.test(qs.get('p')||'')?qs.get('p'):null,CFG=window.TALLER_CONFIG||{};
+const nubeFetch=(m,body)=>fetch(String(CFG.supabaseUrl||'').replace(/\/$/,'')+'/rest/v1/pruebas?token=eq.'+encodeURIComponent(NUBE)+(m==='GET'?'&select=resultados,dispositivo':''),{method:m,headers:{apikey:CFG.supabasePublishableKey,'x-prueba-token':NUBE,'Content-Type':'application/json',Prefer:'return=minimal'},body:body?JSON.stringify(body):undefined});
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let tipo='celular',fase='ingreso',auto={},botones={},R={},cola=null,limpiar=()=>{},enviando=false,pendiente=false;
+let tipo=['laptop','pc'].includes(qs.get('t'))?qs.get('t'):'celular',fase=qs.get('f')==='entrega'?'entrega':'ingreso',auto={},botones={},R={},cola=null,limpiar=()=>{},enviando=false,pendiente=false;
 // Pruebas del menú. auto: la PC lo detecta sola por USB.
 const TODAS=[
  ['pantalla','🎨','Pantalla (colores)'],['tactil','✋','Táctil (cuadros)'],['lineas','✏️','Táctil (líneas)'],['multitactil','🖐️','Multitáctil'],
@@ -75,7 +83,8 @@ const TODAS=[
  ['botones','🔘','Botones'],['llamada','👂','Auricular y proximidad'],['huella','👆','Huella / desbloqueo'],
  ['sensores','🧭','Sensores'],['gps','📍','GPS'],['sim','📶','SIM / señal',1],
  ['wifi','📡','Wi-Fi',1],['bluetooth','🅱️','Bluetooth',1],['carga','🔌','Carga',1]];
-function lista(){return TODAS.filter(t=>!(tipo==='tablet'&&['llamada','huella'].includes(t[0])))}
+const COMPU=[['pantalla','🎨','Pantalla (colores)'],['teclado','⌨️','Teclado'],['touchpad','🖱️','Touchpad'],['bocina','🔊','Bocinas'],['microfono','🎤','Micrófono'],['camara_web','📷','Cámara web'],['wifi','📡','Wi-Fi / internet'],['bateria','🔋','Batería'],['carga','🔌','Carga'],['usb','🔗','Puertos USB']];
+function lista(){if(tipo==='laptop')return COMPU;if(tipo==='pc')return COMPU.filter(t=>!['bateria','carga'].includes(t[0])).map(t=>t[0]==='touchpad'?['touchpad','🖱️','Mouse']:t);return TODAS.filter(t=>!(tipo==='tablet'&&['llamada','huella'].includes(t[0])))}
 async function capturar(nombre){if(!SID)return false;try{const r=await fetch('/api/prueba/'+SID+'/captura',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nombre})});if(r.status===404){sesionPerdida();return false}if(!r.ok)throw 0;toast('📸 Captura guardada como evidencia');return true}catch{toast('No se pudo tomar la captura');return false}}
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2200)}
 function estado(id){if(R[id])return R[id].estado;if(id==='botones'&&todosBotones())return'ok';const a=auto[id];return a&&a.estado!=='na'?a.estado:(a?'na':'')}
@@ -84,10 +93,11 @@ function pintar(){const L=lista();$('#grid').innerHTML=L.map(([id,ic,n,au])=>{co
  const hechas=L.filter(([id])=>estado(id)).length;$('#barra').style.width=(hechas/L.length*100)+'%';$('#cuenta').textContent=`${hechas} de ${L.length} revisadas · ✅ ${L.filter(([id])=>estado(id)==='ok').length}  ❌ ${L.filter(([id])=>estado(id)==='bad').length}`;
  $('#grid').querySelectorAll('.tile').forEach(b=>b.onclick=()=>abrir(b.dataset.id))}
 function marcar(id,e,nota=''){R[id]={estado:e,nota};enviar();cerrar()}
-async function enviar(terminada=false){if(!SID){$('#sync').textContent='Sin conexión con la orden';return}if(enviando){pendiente=true;return}enviando=true;
+async function enviar(terminada=false){if(NUBE){try{const r=await nubeFetch('PATCH',{resultados:{items:R,terminada,actualizado:new Date().toISOString()}});if(!r.ok)throw 0;$('#sync').textContent='✓ Enviado a la orden'}catch{$('#sync').textContent='⚠ Sin internet, reintentando…';setTimeout(()=>enviar(terminada),3000)}return}
+ if(!SID){$('#sync').textContent='Sin conexión con la orden';return}if(enviando){pendiente=true;return}enviando=true;
  try{const r=await fetch('/api/prueba/'+SID,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({resultados:R,terminada})});if(r.status===404){sesionPerdida();enviando=false;return}if(!r.ok)throw 0;$('#sync').textContent='✓ Enviado a la PC'}catch{$('#sync').textContent='⚠ Sin conexión, reintentando…';setTimeout(()=>enviar(terminada),2000)}
  enviando=false;if(pendiente){pendiente=false;enviar(terminada)}}
-async function leer(){if(!SID||perdida)return;try{const r=await fetch('/api/prueba/'+SID);if(r.status===404)return sesionPerdida();if(!r.ok)throw 0;const d=await r.json();
+async function leer(){if(NUBE)return;if(!SID||perdida)return;try{const r=await fetch('/api/prueba/'+SID);if(r.status===404)return sesionPerdida();if(!r.ok)throw 0;const d=await r.json();
  if(!Object.keys(R).length&&d.resultados&&Object.keys(d.resultados).length)R={...d.resultados};const nuevoBoton=Object.keys(d.botones||{}).some(k=>!botones[k]);tipo=d.tipo||tipo;fase=d.fase||fase;auto=d.auto||{};botones=d.botones||{};
  $('#fase').textContent=fase==='entrega'?'Prueba de entrega (después)':'Prueba de ingreso (antes)';if($('#sync').textContent==='Conectando…')$('#sync').textContent='✓ Conectado a la PC';
  if(nuevoBoton&&window._pintaBotones)window._pintaBotones();if(!document.querySelector('.full'))pintar()}catch{$('#sync').textContent='⚠ Sin conexión con la PC'}}
@@ -99,8 +109,8 @@ function cerrar(seguir=true){try{limpiar()}catch{}limpiar=()=>{};document.queryS
  window._pintaBotones=null;pintar();if(seguir&&cola&&cola.length){const n=cola.shift();setTimeout(()=>abrir(n),250)}else if(seguir&&cola){cola=null;toast('Terminaste las pruebas manuales')}}
 function full(){if(!document.fullscreenElement)document.documentElement.requestFullscreen?.({navigationUI:'hide'}).catch(()=>{});if(!window._wl&&navigator.wakeLock)navigator.wakeLock.request('screen').then(w=>{window._wl=w;w.onrelease=()=>window._wl=null}).catch(()=>{})}
 let perdida=false;function sesionPerdida(){if(perdida)return;perdida=true;const b=document.createElement('div');b.className='perdida';b.innerHTML='⚠ Se perdió la conexión con la orden (se reinició el programa en la PC). Vuelve a abrir la prueba desde la orden para guardar resultados y capturas.';document.body.appendChild(b)}
-function abrir(id){const t=TODAS.find(x=>x[0]===id);if(!t)return;
- const P={pantalla,tactil,lineas,multitactil,bocina,microfono,camara_trasera:()=>camara('environment','camara_trasera','Cámara trasera'),camara_frontal:()=>camara('user','camara_frontal','Cámara frontal'),flash,vibracion,botonesT:null,botones:botonesP,llamada,huella,sensores,gps};
+function abrir(id){const t=[...TODAS,...COMPU].find(x=>x[0]===id);if(!t)return;
+ const P={pantalla,tactil,lineas,multitactil,bocina,microfono,camara_trasera:()=>camara('environment','camara_trasera','Cámara trasera'),camara_frontal:()=>camara('user','camara_frontal','Cámara frontal'),flash,vibracion,botonesT:null,botones:botonesP,llamada,huella,sensores,gps,teclado,touchpad,camara_web:()=>camara('user','camara_web','Cámara web'),wifi:tipo==='laptop'||tipo==='pc'?internet:null,bateria,carga:tipo==='laptop'?cargaLap:null,usb};
  if(P[id])return P[id]();automatica(id,t[2])}
 // --- Pruebas ---
 function pantalla(){full();const C=[['#ff0000','Rojo'],['#00ff00','Verde'],['#0000ff','Azul'],['#ffffff','Blanco'],['#000000','Negro'],['#808080','Gris']];let i=0;const d=document.createElement('div');d.className='color';
@@ -149,6 +159,40 @@ function lineas(){full();const W=innerWidth,H=innerHeight,k=devicePixelRatio||1,
   ventana('lineas','Táctil (líneas)',`<p class="big">${cortes?`❌ Se detectaron ${cortes} corte(s) en las líneas`:'✅ Sin cortes detectados'}</p><p class="muted">${trazo} trazos. Revisa también a simple vista: si alguna línea no salía donde pasabas el dedo, el táctil falla ahí. La captura quedó guardada como evidencia.</p>`);
   if(cortes)R.lineas={estado:'bad',nota:cortes+' cortes detectados'}};
  limpiar=()=>{[fondo,cv,info,bar,ayuda].forEach(e=>e.remove())}}
+// --- Pruebas de laptop / PC (corren en el navegador de la computadora) ---
+const FILAS=[['Escape','F1','F2','F3','F4','F5','F6','F7','F8','F9','F10','F11','F12','Delete'],['Backquote','Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9','Digit0','Minus','Equal','Backspace'],['Tab','KeyQ','KeyW','KeyE','KeyR','KeyT','KeyY','KeyU','KeyI','KeyO','KeyP','BracketLeft','BracketRight','Backslash'],['CapsLock','KeyA','KeyS','KeyD','KeyF','KeyG','KeyH','KeyJ','KeyK','KeyL','Semicolon','Quote','Enter'],['ShiftLeft','IntlBackslash','KeyZ','KeyX','KeyC','KeyV','KeyB','KeyN','KeyM','Comma','Period','Slash','ShiftRight'],['ControlLeft','MetaLeft','AltLeft','Space','AltRight','ControlRight','ArrowLeft','ArrowUp','ArrowDown','ArrowRight']];
+const ETQ={Escape:'Esc',Backquote:'|',Minus:"'",Equal:'¿',Backspace:'⌫',Tab:'Tab',BracketLeft:'´',BracketRight:'+',Backslash:'}',CapsLock:'Mayús',Semicolon:'Ñ',Quote:'{',Enter:'Enter',ShiftLeft:'Shift',IntlBackslash:'<',Comma:',',Period:'.',Slash:'-',ShiftRight:'Shift',ControlLeft:'Ctrl',MetaLeft:'Win',AltLeft:'Alt',Space:'Espacio',AltRight:'AltGr',ControlRight:'Ctrl',ArrowLeft:'←',ArrowUp:'↑',ArrowDown:'↓',ArrowRight:'→',Delete:'Supr'};
+function teclado(){full();navigator.keyboard?.lock?.().catch(()=>{});const v=ventana('teclado','Teclado',`<p>Presiona <b>todas las teclas</b>. Cada una se pone verde. Las que no reaccionen están fallando.</p><div class="kb" id="kb">${FILAS.map(f=>`<div class="kbf">${f.map(c=>`<span data-c="${c}" class="${['Space'].includes(c)?'sp':['Backspace','Tab','CapsLock','Enter','ShiftLeft','ShiftRight'].includes(c)?'w':''}">${ETQ[c]||c.replace(/^(Key|Digit)/,'')}</span>`).join('')}</div>`).join('')}</div><p id="kbSt" class="big"></p><p class="muted">Otras teclas que presiones (Fn, multimedia, numéricas) también se cuentan abajo. Si la laptop no tiene alguna tecla (por ejemplo "&lt;"), ignórala.</p><p id="kbOtras" class="muted"></p>`);
+ const vistas=new Set(),otras=new Set(),total=v.querySelectorAll('#kb span').length;
+ const st=()=>{const n=v.querySelectorAll('#kb span.on').length;v.querySelector('#kbSt').textContent=`${n} de ${total} teclas detectadas`;v.querySelector('#kbOtras').textContent=otras.size?'Otras: '+[...otras].join(', '):''};st();
+ const kd=e=>{e.preventDefault();e.stopPropagation();const el=v.querySelector(`#kb span[data-c="${e.code}"]`);if(el)el.classList.add('on','down');else if(e.code)otras.add(e.key&&e.key.length<4?e.key:e.code);vistas.add(e.code);st()};
+ const ku=e=>{e.preventDefault();v.querySelector(`#kb span[data-c="${e.code}"]`)?.classList.remove('down');if(e.code==='PrintScreen'){otras.add('ImprPant');st()}};
+ addEventListener('keydown',kd,true);addEventListener('keyup',ku,true);limpiar=()=>{removeEventListener('keydown',kd,true);removeEventListener('keyup',ku,true);navigator.keyboard?.unlock?.()}}
+function touchpad(){const pc=tipo==='pc',n=pc?'Mouse':'Touchpad';const v=ventana('touchpad',n,`<p>Usa el ${pc?'mouse':'touchpad'} dentro del recuadro. Cada acción se marca sola.</p><div id="tpArea" class="tpArea">Mueve aquí</div><div class="keys" id="tpList"></div>`);
+ const L=[['mover','Mover el puntero por todo el recuadro'],['izq','Clic izquierdo'],['der','Clic derecho'],['doble','Doble clic'],['arriba','Desplazar hacia arriba'+(pc?' (rueda)':' (dos dedos)')],['abajo','Desplazar hacia abajo'+(pc?' (rueda)':' (dos dedos)')],['arrastrar','Mantener presionado y arrastrar']],h={},zonas=new Set();
+ const pinta=()=>{v.querySelector('#tpList').innerHTML=L.map(([k,t])=>`<div class="key ${h[k]?'on':''}"><span>${t}</span><span>${h[k]?'✅':'⏳'}</span></div>`).join('');if(L.every(([k])=>h[k])&&!R.touchpad){R.touchpad={estado:'ok',nota:'Todas las acciones detectadas'};enviar();toast('✅ '+n+' funcionando')}};pinta();
+ const a=v.querySelector('#tpArea');let abajoBtn=false,movs=0;
+ a.onpointermove=e=>{const r=a.getBoundingClientRect();zonas.add(Math.floor((e.clientX-r.left)/r.width*4)+'-'+Math.floor((e.clientY-r.top)/r.height*3));if(zonas.size>=8)h.mover=1;if(abajoBtn&&++movs>8)h.arrastrar=1;a.textContent=`Zonas recorridas: ${Math.min(zonas.size,12)}/12`;pinta()};
+ a.onpointerdown=e=>{abajoBtn=e.button===0;movs=0;if(e.button===0)h.izq=1;if(e.button===2)h.der=1;pinta()};a.onpointerup=()=>abajoBtn=false;
+ a.oncontextmenu=e=>{e.preventDefault();h.der=1;pinta()};a.ondblclick=()=>{h.doble=1;pinta()};
+ a.onwheel=e=>{e.preventDefault();if(e.deltaY<0)h.arriba=1;if(e.deltaY>0)h.abajo=1;pinta()}}
+function internet(){const v=ventana('wifi','Wi-Fi / internet','<div class="anim" id="iAn"><div class="ring"></div><div class="ring r2"></div><span>📡</span></div><p id="iSt" class="big" style="text-align:center">Probando…</p><div class="card" id="iDat"></div><button id="iRe" class="primary">↻ Probar otra vez</button>');
+ const prueba=async()=>{const st=v.querySelector('#iSt'),c=navigator.connection||{};st.textContent='Probando…';const ms=[];for(let i=0;i<3;i++){const t0=performance.now();try{await fetch('https://www.gstatic.com/generate_204?'+Date.now()+i,{mode:'no-cors',cache:'no-store'});ms.push(Math.round(performance.now()-t0))}catch{}}
+  const ok=ms.length>0;v.querySelector('#iAn').className='anim '+(ok?'ok':'bad');st.textContent=ok?`✅ Conectado a internet · ${Math.min(...ms)} ms`:'❌ Sin internet';
+  v.querySelector('#iDat').innerHTML=[['Tipo de conexión',c.effectiveType?c.effectiveType.toUpperCase():''],['Velocidad estimada',c.downlink?c.downlink+' Mbps':''],['Respuesta',ms.length?ms.join(' / ')+' ms':'']].filter(x=>x[1]).map(([k,x])=>`<div class="row2"><span class="muted">${k}</span><b>${x}</b></div>`).join('')||'<span class="muted">—</span>';
+  if(ok&&!R.wifi){R.wifi={estado:'ok',nota:`Internet ${Math.min(...ms)} ms`};enviar()}};
+ v.querySelector('#iRe').onclick=prueba;prueba()}
+async function bateria(){const v=ventana('bateria','Batería','<div class="anim" id="bAn"><div class="ring"></div><div class="ring r2"></div><span>🔋</span></div><div class="card" id="bDat"><span class="muted">Leyendo batería…</span></div><p class="muted">La salud exacta (ciclos y desgaste) no la da el navegador: en Windows usa "powercfg /batteryreport".</p>');
+ if(!navigator.getBattery){v.querySelector('#bDat').innerHTML='<span class="muted">Este navegador no deja leer la batería. Usa Chrome o Edge, o revísala en el sistema y marca el resultado.</span>';return}
+ const b=await navigator.getBattery(),hm=s=>!isFinite(s)||!s?null:`${Math.floor(s/3600)} h ${Math.round(s%3600/60)} min`;
+ const pinta=()=>{if(!v.isConnected)return;const n=Math.round(b.level*100);v.querySelector('#bAn').className='anim ok';v.querySelector('#bDat').innerHTML=`<div class="bat ${b.charging?'chg':''}"><i style="width:${n}%"></i><b>${n}%${b.charging?' ⚡':''}</b></div>`+[['Estado',b.charging?'Cargando':'Usando batería'],['Tiempo para cargar',b.charging?hm(b.chargingTime):null],['Duración estimada',!b.charging?hm(b.dischargingTime):null]].filter(x=>x[1]).map(([k,x])=>`<div class="row2"><span class="muted">${k}</span><b>${x}</b></div>`).join('')};
+ pinta();b.onlevelchange=b.onchargingchange=pinta}
+async function cargaLap(){const v=ventana('carga','Carga','<div class="anim" id="cAn"><div class="ring"></div><div class="ring r2"></div><span>🔌</span></div><p class="big" id="cSt" style="text-align:center"></p><div class="keys" id="cList"></div><p class="muted">Desconecta el cargador y vuelve a conectarlo. Se detecta solo.</p>');
+ if(!navigator.getBattery){v.querySelector('#cSt').textContent='Este navegador no deja leer la carga: revisa el ícono de batería del sistema y marca el resultado.';return}
+ const b=await navigator.getBattery(),h={};const pinta=()=>{if(!v.isConnected)return;h[b.charging?'con':'sin']=1;v.querySelector('#cSt').textContent=b.charging?'⚡ Cargando':'🔋 Sin cargador';v.querySelector('#cAn').className='anim '+(b.charging?'ok':'');
+  v.querySelector('#cList').innerHTML=[['con','Detectó el cargador conectado'],['sin','Detectó el cargador desconectado']].map(([k,t])=>`<div class="key ${h[k]?'on':''}"><span>${t}</span><span>${h[k]?'✅':'⏳'}</span></div>`).join('');
+  if(h.con&&h.sin&&!R.carga){R.carga={estado:'ok',nota:'Detecta cargador conectado y desconectado'};enviar();toast('✅ La carga funciona')}};pinta();b.onchargingchange=pinta}
+function usb(){ventana('usb','Puertos USB','<p>Conecta una memoria USB o un mouse en <b>cada puerto</b>, uno por uno, y revisa que la computadora lo reconozca (aparece la memoria o se mueve el mouse).</p><p class="muted">Revisa también el puerto USB-C, HDMI y el lector de tarjetas si los tiene.</p>')}
 let AC=null;function ctx(){AC=AC||new(window.AudioContext||window.webkitAudioContext)();AC.resume();return AC}
 function tono(f=440,d=1,pan=0){const c=ctx(),o=c.createOscillator(),g=c.createGain(),p=c.createStereoPanner?c.createStereoPanner():null;o.frequency.value=f;g.gain.value=.2;if(p){p.pan.value=pan;o.connect(g).connect(p).connect(c.destination)}else o.connect(g).connect(c.destination);o.start();o.stop(c.currentTime+d)}
 function bocina(){const v=ventana('bocina','Bocina','<p>Sube el volumen y toca los botones. El sonido debe salir limpio, sin rasposo ni cortes.</p><div class="card" style="display:grid;gap:8px"><button id="bAmb" class="primary">🔊 Tono</button><button id="bIzq">◀ Bocina izquierda / inferior</button><button id="bDer">Bocina derecha / superior ▶</button><button id="bBar">🎵 Barrido de graves a agudos</button></div>');
@@ -237,7 +281,8 @@ function automatica(id,titulo){const icono={sim:'📶',wifi:'📡',bluetooth:'�
 $('#todo').onclick=()=>{cola=lista().filter(([id,,,au])=>!au&&!estado(id)).map(t=>t[0]);if(!cola.length){cola=null;return toast('Ya revisaste todas')}abrir(cola.shift())};
 $('#fin').onclick=async()=>{const falta=lista().filter(([id])=>!estado(id)).length;if(falta&&!confirm(`Faltan ${falta} pruebas. ¿Terminar de todos modos?`))return;await enviar(true);
  document.body.innerHTML=`<div style="padding:40px 20px;text-align:center"><div style="font-size:60px">✅</div><h1>Pruebas enviadas a la orden</h1><p class="muted">Ya puedes revisar y guardar los resultados en la PC.</p></div>`};
-if(!SID)$('#sync').textContent='Ábrelo desde la orden en la PC para guardar los resultados';
+if(NUBE){$('#sync').textContent='Conectando con la orden…';R.enciende={estado:'ok',nota:''};nubeFetch('GET').then(r=>r.json()).then(a=>{if(!a.length){$('#sync').textContent='⚠ Este enlace ya no es válido: genera otro desde la orden';return}const d=a[0];const it=d.resultados?.items;if(it)Object.assign(R,it);if(d.dispositivo?.fase)fase=d.dispositivo.fase;$('#fase').textContent=fase==='entrega'?'Prueba de entrega (después)':'Prueba de ingreso (antes)';$('#sync').textContent='✓ Conectado a la orden';pintar();enviar()}).catch(()=>$('#sync').textContent='⚠ Sin internet')}
+else if(!SID)$('#sync').textContent='Ábrelo desde la orden en la PC para guardar los resultados';
 (()=>{const i=document.createElement('div');i.className='inicio';i.innerHTML='<div style="font-size:64px">🧪</div><h1>Diagnóstico del equipo</h1><p class="muted">Se pondrá en pantalla completa una sola vez y la pantalla no se apagará mientras haces las pruebas.</p><button class="primary">▶ Empezar</button>';i.querySelector('button').onclick=()=>{full();i.remove();sessionStorage.setItem('ftlEmpezado',SID||'1')};if(sessionStorage.getItem('ftlEmpezado')!==(SID||'1'))document.body.appendChild(i)})();
 document.addEventListener('click',()=>{if(!document.querySelector('.inicio'))full()},true);
 pintar();leer();setInterval(()=>{if(!document.querySelector('.full'))leer()},4000);

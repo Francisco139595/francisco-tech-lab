@@ -95,3 +95,4 @@ body.menu-open .sidebar{display:flex;z-index:60;width:240px;box-shadow:0 0 0 100
 
 .photos video.photo{background:#000}
 @media print{.photos video{display:none}}
+#pruebaModal .lapLink{display:flex;flex-direction:column;gap:6px;margin-top:6px}#pruebaModal .lapLink input{width:100%;font-size:12px}#pruebaModal .lapLink.hidden{display:none}
