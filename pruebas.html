@@ -72,7 +72,7 @@ const TODAS=[
  ['pantalla','🎨','Pantalla (colores)'],['tactil','✋','Táctil (cuadros)'],['lineas','✏️','Táctil (líneas)'],['multitactil','🖐️','Multitáctil'],
  ['bocina','🔊','Bocina'],['microfono','🎤','Micrófono'],['camara_trasera','📷','Cámara trasera'],
  ['camara_frontal','🤳','Cámara frontal'],['flash','🔦','Flash'],['vibracion','📳','Vibración'],
- ['botones','🔘','Botones'],['llamada','📞','Llamada y proximidad'],['huella','👆','Huella / desbloqueo'],
+ ['botones','🔘','Botones'],['llamada','👂','Auricular y proximidad'],['huella','👆','Huella / desbloqueo'],
  ['sensores','🧭','Sensores'],['gps','📍','GPS'],['sim','📶','SIM / señal',1],
  ['wifi','📡','Wi-Fi',1],['bluetooth','🅱️','Bluetooth',1],['carga','🔌','Carga',1]];
 function lista(){return TODAS.filter(t=>!(tipo==='tablet'&&['llamada','huella'].includes(t[0])))}
@@ -88,7 +88,7 @@ async function enviar(terminada=false){if(!SID){$('#sync').textContent='Sin cone
  try{const r=await fetch('/api/prueba/'+SID,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({resultados:R,terminada})});if(r.status===404){sesionPerdida();enviando=false;return}if(!r.ok)throw 0;$('#sync').textContent='✓ Enviado a la PC'}catch{$('#sync').textContent='⚠ Sin conexión, reintentando…';setTimeout(()=>enviar(terminada),2000)}
  enviando=false;if(pendiente){pendiente=false;enviar(terminada)}}
 async function leer(){if(!SID||perdida)return;try{const r=await fetch('/api/prueba/'+SID);if(r.status===404)return sesionPerdida();if(!r.ok)throw 0;const d=await r.json();
- const nuevoBoton=Object.keys(d.botones||{}).some(k=>!botones[k]);tipo=d.tipo||tipo;fase=d.fase||fase;auto=d.auto||{};botones=d.botones||{};
+ if(!Object.keys(R).length&&d.resultados&&Object.keys(d.resultados).length)R={...d.resultados};const nuevoBoton=Object.keys(d.botones||{}).some(k=>!botones[k]);tipo=d.tipo||tipo;fase=d.fase||fase;auto=d.auto||{};botones=d.botones||{};
  $('#fase').textContent=fase==='entrega'?'Prueba de entrega (después)':'Prueba de ingreso (antes)';if($('#sync').textContent==='Conectando…')$('#sync').textContent='✓ Conectado a la PC';
  if(nuevoBoton&&window._pintaBotones)window._pintaBotones();if(!document.querySelector('.full'))pintar()}catch{$('#sync').textContent='⚠ Sin conexión con la PC'}}
 // Ventana a pantalla completa con ✓ / ✗
@@ -177,10 +177,26 @@ function botonesP(){const N={volumen_subir:'Subir volumen',volumen_bajar:'Bajar 
  const v=ventana('botones','Botones','<p>Presiona cada botón. La PC los detecta por el cable USB y se marcan solos.</p><div class="keys" id="kList"></div><p class="muted">El de encendido apaga la pantalla: vuelve a presionarlo para regresar aquí.</p>');
  window._pintaBotones=()=>{const l=v.querySelector('#kList');if(!l)return;l.innerHTML=Object.entries(N).map(([k,n])=>`<div class="key ${botones[k]?'on':''}"><span>${n}</span><span>${botones[k]?'✅ '+new Date(botones[k]*1000).toLocaleTimeString():'⏳'}</span></div>`).join('');if(todosBotones()&&!R.botones){R.botones={estado:'ok',nota:'Detectados por USB'};setTimeout(async()=>{await capturar('botones');enviar()},600);toast('✅ Todos los botones funcionan')}};window._pintaBotones();
  const t=setInterval(leer,1000);limpiar=()=>clearInterval(t)}
-function llamada(){const v=ventana('llamada','Llamada y proximidad',`<p>El navegador no puede usar el auricular ni el sensor de proximidad, así que haz una <b>llamada de prueba</b> y revisa:</p>
- <div class="row2"><span>👂 Se escucha bien por el auricular</span><span class="bt"><button class="badb" data-k="auricular" data-v="bad">✗</button><button class="okb" data-k="auricular" data-v="ok">✓</button></span></div>
- <div class="row2"><span>📴 La pantalla se apaga al acercarla al oído</span><span class="bt"><button class="badb" data-k="proximidad" data-v="bad">✗</button><button class="okb" data-k="proximidad" data-v="ok">✓</button></span></div>`,{sinBotones:true});
- const res={};v.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{res[b.dataset.k]=b.dataset.v;v.querySelectorAll(`[data-k="${b.dataset.k}"]`).forEach(x=>x.style.opacity=x===b?1:.35);if(res.auricular&&res.proximidad){R.auricular={estado:res.auricular,nota:''};R.proximidad={estado:res.proximidad,nota:''};R.llamada={estado:res.auricular==='ok'&&res.proximidad==='ok'?'ok':'bad',nota:''};enviar();setTimeout(cerrar,350)}})}
+function llamada(){const v=ventana('llamada','Auricular y proximidad',`<div class="card"><b>👂 Auricular (bocina de llamada)</b><p class="muted">Sin hacer llamada: se abre el menú de pruebas del fabricante y suena un tono por el auricular.</p>
+ <button id="lFab" class="primary">🔊 Probar auricular</button><p id="lMsg"></p>
+ <div class="row2"><span>Se escucha bien por el auricular</span><span class="bt"><button class="badb" data-k="auricular" data-v="bad">✗</button><button class="okb" data-k="auricular" data-v="ok">✓</button></span></div></div>
+ <div class="card"><b>📴 Sensor de proximidad</b><p class="muted">La PC apaga y prende la pantalla para leer el sensor: primero con la mano tapándolo y luego sin la mano.</p>
+ <button id="lProxB" class="primary">🖐 Probar sensor</button><p id="lProx" class="big"></p>
+ <div class="row2"><span>El sensor detecta la mano</span><span class="bt"><button class="badb" data-k="proximidad" data-v="bad">✗</button><button class="okb" data-k="proximidad" data-v="ok">✓</button></span></div></div>`,{sinBotones:true});
+ const res={};if(R.auricular)res.auricular=R.auricular.estado;if(R.proximidad)res.proximidad=R.proximidad.estado;
+ const marcarSel=()=>['auricular','proximidad'].forEach(k=>v.querySelectorAll(`[data-k="${k}"]`).forEach(x=>x.style.opacity=!res[k]||x.dataset.v===res[k]?1:.35));
+ const elegir=(k,val,nota='')=>{res[k]=val;R[k]={estado:val,nota};marcarSel();if(res.auricular&&res.proximidad)R.llamada={estado:res.auricular==='ok'&&res.proximidad==='ok'?'ok':'bad',nota:''};enviar();if(res.auricular&&res.proximidad)setTimeout(cerrar,600)};
+ marcarSel();v.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>elegir(b.dataset.k,b.dataset.v));
+ v.querySelector('#lFab').onclick=async()=>{const m=v.querySelector('#lMsg');if(!SID){m.textContent='Ábrelo desde la orden en la PC para usar esta opción.';return}m.textContent='Abriendo…';
+  try{const r=await fetch(`/api/prueba/${SID}/fabricante`,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(r.status===404)return sesionPerdida();const d=await r.json();m.textContent=d.mensaje||d.error||''}catch{m.textContent='No se pudo abrir el menú'}};
+ const ciclo=async()=>{const r=await fetch(`/api/prueba/${SID}/proximidad`,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(r.status===404){sesionPerdida();throw 0}return r.json()};
+ const cuenta=async(t,el)=>{for(let i=3;i>0;i--){el.textContent=`${t} · ${i}`;await new Promise(r=>setTimeout(r,1000))}};
+ v.querySelector('#lProxB').onclick=async e=>{const el=v.querySelector('#lProx'),b=e.target;if(!SID){el.textContent='Ábrelo desde la orden en la PC.';return}b.disabled=true;
+  try{await cuenta('✋ Tapa con la mano la parte de arriba (junto a la cámara frontal) y no la quites',el);el.textContent='La pantalla se apagará y prenderá…';const a=await ciclo();
+   const tapado=a.ultimo==='cerca';await cuenta(tapado?'✅ Detectó la mano. Ahora QUITA la mano':'❌ No detectó la mano. Ahora QUITA la mano',el);el.textContent='La pantalla se apagará y prenderá…';const c=await ciclo();
+   const libre=c.ultimo==='lejos';if(!a.sensor&&!c.sensor){el.textContent='⚠ Este equipo no reporta el sensor por USB: haz una llamada de prueba, acerca el teléfono al oído y marca el resultado.'}
+   else if(tapado&&libre){el.textContent='✅ El sensor funciona: detectó cerca y lejos';elegir('proximidad','ok','Detectado por USB')}
+   else el.textContent=`❌ ${tapado?'':'No detectó la mano. '}${libre?'':'No detectó cuando quitaste la mano.'} Repite la prueba o márcalo como falla.`}catch{}b.disabled=false}}
 function huella(){ventana('huella','Huella / desbloqueo','<p>Ve a <b>Ajustes → Seguridad</b> y registra una huella o rostro de prueba. Desbloquea con ella y luego bórrala.</p><p class="muted">Si el equipo no tiene huella, marca "No aplica".</p>')}
 function sensores(){const v=ventana('sensores','Sensores','<p>Mueve y gira el equipo: los números deben cambiar.</p><div class="card"><div id="sAcc">Acelerómetro: —</div><div id="sGir">Giroscopio: —</div><div id="sOri">Brújula/orientación: —</div></div><p class="muted">Gira el equipo de vertical a horizontal: la pantalla debe rotar (si la rotación automática está activada).</p>');
  const f=n=>n==null?'—':n.toFixed(1);const m=e=>{const a=e.accelerationIncludingGravity||{},r=e.rotationRate||{};v.querySelector('#sAcc').textContent=`Acelerómetro: ${f(a.x)} · ${f(a.y)} · ${f(a.z)}`;v.querySelector('#sGir').textContent=`Giroscopio: ${f(r.alpha)} · ${f(r.beta)} · ${f(r.gamma)}`};
@@ -207,7 +223,7 @@ $('#todo').onclick=()=>{cola=lista().filter(([id,,,au])=>!au&&!estado(id)).map(t
 $('#fin').onclick=async()=>{const falta=lista().filter(([id])=>!estado(id)).length;if(falta&&!confirm(`Faltan ${falta} pruebas. ¿Terminar de todos modos?`))return;await enviar(true);
  document.body.innerHTML=`<div style="padding:40px 20px;text-align:center"><div style="font-size:60px">✅</div><h1>Pruebas enviadas a la orden</h1><p class="muted">Ya puedes revisar y guardar los resultados en la PC.</p></div>`};
 if(!SID)$('#sync').textContent='Ábrelo desde la orden en la PC para guardar los resultados';
-(()=>{const i=document.createElement('div');i.className='inicio';i.innerHTML='<div style="font-size:64px">🧪</div><h1>Diagnóstico del equipo</h1><p class="muted">Se pondrá en pantalla completa una sola vez y la pantalla no se apagará mientras haces las pruebas.</p><button class="primary">▶ Empezar</button>';i.querySelector('button').onclick=()=>{full();i.remove()};document.body.appendChild(i)})();
+(()=>{const i=document.createElement('div');i.className='inicio';i.innerHTML='<div style="font-size:64px">🧪</div><h1>Diagnóstico del equipo</h1><p class="muted">Se pondrá en pantalla completa una sola vez y la pantalla no se apagará mientras haces las pruebas.</p><button class="primary">▶ Empezar</button>';i.querySelector('button').onclick=()=>{full();i.remove();sessionStorage.setItem('ftlEmpezado',SID||'1')};if(sessionStorage.getItem('ftlEmpezado')!==(SID||'1'))document.body.appendChild(i)})();
 document.addEventListener('click',()=>{if(!document.querySelector('.inicio'))full()},true);
 pintar();leer();setInterval(()=>{if(!document.querySelector('.full'))leer()},4000);
 </script>
