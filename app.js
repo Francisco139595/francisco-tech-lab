@@ -315,6 +315,51 @@ ${np?'<p><b>Aviso:</b> el equipo llegó apagado o no se pudo probar. Las funcion
 <p>El cliente está de acuerdo con el estado del equipo descrito arriba.</p>`}
 window.addEventListener('beforeprint',()=>document.querySelectorAll('.pruebaPrint').forEach(el=>el.innerHTML=pruebaPrintHtml()));
 
+// ===== Firma del cliente en pantalla (al recibir y al entregar) + confirmación a distancia =====
+function firmaInput(){let f=$('#repForm');if(!f)return null;let i=f.elements.detail_firmas;if(!i){i=document.createElement('input');i.type='hidden';i.name='detail_firmas';f.appendChild(i)}return i}
+function firmaData(){try{return JSON.parse(firmaInput()?.value||'{}')||{}}catch{return{}}}
+function firmaSeed(det){let i=firmaInput();if(i&&det&&!i.value&&det.firmas)i.value=typeof det.firmas==='string'?det.firmas:JSON.stringify(det.firmas)}
+function firmaEquipo(){let f=$('#repForm');if(!f)return'el equipo';let t=pruebaTipo(),n=(equipoTipos[t]||'Equipo').replace(/^\S+\s/,'');return[n,f.elements.marca?.value,f.elements.modelo?.value].filter(Boolean).join(' ')+(f.elements.imei_serie?.value?` (serie ${f.elements.imei_serie.value})`:'')}
+function firmaTexto(fase){let d=pruebaData(),a=d.ingreso,b=d.entrega,f=$('#repForm'),eq=firmaEquipo(),L=[];
+const lista=(x,v)=>Object.keys(x?.items||{}).filter(k=>x.items[k]===v);
+if(fase==='recibir'){L.push(`Entrego ${eq} en el estado físico que muestran las fotos de ingreso y autorizo su revisión y reparación.`);
+if(!a)L.push('Las pruebas de funcionamiento se harán después. El taller me enviará el resultado por WhatsApp para que lo confirme; las fallas que aparezcan en esa prueba se considerarán anteriores a la reparación.');
+else{let bad=lista(a,'bad'),np=lista(a,'np');L.push(`Las pruebas de funcionamiento se hicieron en mi presencia y estoy de acuerdo con el resultado${bad.length?`; no funciona: ${bad.join(', ')}`:': todo lo probado funciona'}.`);
+if(np.length)L.push(`No se pudo probar: ${np.join(', ')}. Entiendo que esas funciones no se verificaron al recibir el equipo y que el taller no responde por fallas en ellas que no estén relacionadas con la reparación.`)}
+if(a?.obs)L.push('Observaciones: '+a.obs)}
+else{let g=f?.elements.detail_garantia?.value||'30 días';L.push(`Recibo ${eq} reparado.`);
+if(b){let bi=b.items||{},ai=a?.items||{};let fixed=Object.keys(bi).filter(k=>ai[k]==='bad'&&bi[k]==='ok'),still=Object.keys(bi).filter(k=>bi[k]==='bad');L.push(`Revisé su funcionamiento${fixed.length?`; quedó reparado: ${fixed.join(', ')}`:''}${still.length?`; sigue sin funcionar (ya informado): ${still.join(', ')}`:''}.`)}
+else L.push('Revisé que el equipo funciona correctamente.');
+if(f?.elements.trabajo_realizado?.value)L.push('Trabajo realizado: '+f.elements.trabajo_realizado.value.trim());L.push('Garantía: '+g+' a partir de hoy, sobre el trabajo realizado.')}
+return L.join('\n\n')}
+function firmaPad(fase){let f=$('#repForm');let nombre=f?.elements.nuevo_nombre?.value.trim()||f?.elements.cliente_id?.selectedOptions?.[0]?.textContent.split(' · ')[0]||'';if(/sin seleccionar/i.test(nombre))nombre='';
+let ov=document.createElement('div');ov.id='firmaPad';
+ov.innerHTML=`<div class="fpBox"><h3>✍️ Firma ${fase==='recibir'?'al recibir el equipo':'al entregar el equipo'}</h3><label>Condiciones (puedes editarlas)<textarea class="fpTxt" rows="7">${esc(firmaTexto(fase))}</textarea></label><label>Nombre de quien firma<input class="fpName" value="${esc(nombre)}"></label><canvas class="fpCanvas" width="600" height="220"></canvas><small class="muted">Firma con el dedo dentro del recuadro.</small><div class="row"><button type="button" data-a="clear">↺ Borrar</button><button type="button" data-a="cancel">Cancelar</button><button type="button" class="primary" data-a="ok">✔ Guardar firma</button></div></div>`;
+document.body.appendChild(ov);let cv=ov.querySelector('canvas'),cx=cv.getContext('2d'),drawing=false,last=null,trazos=0;
+cx.lineWidth=3.2;cx.lineCap='round';cx.lineJoin='round';cx.strokeStyle='#111';
+let pos=e=>{let r=cv.getBoundingClientRect();return[(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]};
+cv.addEventListener('pointerdown',e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);drawing=true;last=pos(e);trazos++;cx.beginPath();cx.arc(last[0],last[1],1.4,0,7);cx.fillStyle='#111';cx.fill()});
+cv.addEventListener('pointermove',e=>{if(!drawing)return;let p=pos(e);cx.beginPath();cx.moveTo(last[0],last[1]);cx.lineTo(p[0],p[1]);cx.stroke();last=p});
+['pointerup','pointercancel','pointerleave'].forEach(ev=>cv.addEventListener(ev,()=>drawing=false));
+ov.onclick=e=>{let a=e.target.dataset.a;if(a==='clear'){cx.clearRect(0,0,cv.width,cv.height);trazos=0}if(a==='cancel')ov.remove();
+if(a==='ok'){if(!trazos){toast('Falta la firma');return}let n=ov.querySelector('.fpName').value.trim();if(!n){toast('Escribe el nombre de quien firma');return}
+let d=firmaData();d[fase]={img:cv.toDataURL('image/png'),nombre:n,fecha:new Date().toISOString(),texto:ov.querySelector('.fpTxt').value.trim(),prueba_fecha:pruebaData().ingreso?.fecha||null};
+firmaInput().value=JSON.stringify(d);ov.remove();renderPruebasPanel();toast('Firma guardada. Recuerda Guardar la orden.')}};}
+function firmaVer(fase){let x=firmaData()[fase];if(!x)return;let ov=document.createElement('div');ov.id='firmaPad';ov.innerHTML=`<div class="fpBox"><h3>Firma ${fase==='recibir'?'al recibir':'al entregar'}</h3><img class="fpImg" src="${x.img}" alt="Firma"><b>${esc(x.nombre)}</b><small class="muted">${esc(new Date(x.fecha).toLocaleString())}</small><pre class="fpPre">${esc(x.texto||'')}</pre><div class="row"><button type="button" data-a="redo">✍️ Volver a firmar</button><button type="button" class="primary" data-a="cancel">Cerrar</button></div></div>`;
+ov.onclick=e=>{let a=e.target.dataset.a;if(a==='cancel'||e.target===ov)ov.remove();if(a==='redo'){ov.remove();firmaPad(fase)}};document.body.appendChild(ov)}
+function firmasHtml(){let d=firmaData(),p=pruebaData(),c=(typeof detail!=='undefined'&&typeof editing!=='undefined'&&editing&&detail&&String(detail.id)===String(editing))?detail.confirmacion_cliente:null;
+let chip=fase=>{let x=d[fase];return x?`<button type="button" class="firmaChip" onclick="firmaVer('${fase}')"><img src="${x.img}" alt=""><span>${esc(x.nombre)}<br><small>${esc(new Date(x.fecha).toLocaleDateString())}</small></span></button>`:`<button type="button" onclick="firmaPad('${fase}')">✍️ Firma ${fase==='recibir'?'al recibir':'al entregar'}</button>`};
+let conf='';if(p.ingreso){let firmadaConPrueba=d.recibir&&d.recibir.prueba_fecha&&d.recibir.prueba_fecha===p.ingreso.fecha;
+if(c&&c.prueba_fecha===p.ingreso.fecha)conf=`<p class="confOk">✔ El cliente confirmó el resultado de la prueba desde su enlace (${esc(new Date(c.fecha).toLocaleString())}).</p>`;
+else if(!firmadaConPrueba)conf='<p class="muted">⏳ Prueba hecha sin el cliente presente: mándale el enlace por WhatsApp para que confirme con "Estoy de acuerdo". Guarda la orden y activa el enlace antes de enviarlo.</p>'}
+return`<div class="firmasRow"><b>Firmas del cliente</b><div class="row">${chip('recibir')}${chip('entregar')}</div>${conf}</div>`}
+// Engancha las firmas al panel de pruebas sin duplicar código
+const _renderPruebasPanelF=renderPruebasPanel;renderPruebasPanel=function(det){firmaSeed(det);_renderPruebasPanelF(det);let box=$('#pruebaBox');if(box&&!box.querySelector('.firmasRow'))box.insertAdjacentHTML('beforeend',firmasHtml())};
+// En el ticket impreso: las firmas
+const _pruebaPrintHtmlF=pruebaPrintHtml;pruebaPrintHtml=function(){let h=_pruebaPrintHtmlF(),d=firmaData();let f=fase=>d[fase]?`<div class="printFirma"><img src="${d[fase].img}" alt=""><div>${esc(d[fase].nombre)} · ${esc(new Date(d[fase].fecha).toLocaleString())}</div><div>Firma ${fase==='recibir'?'al recibir':'al entregar'}</div><pre class="fpPre">${esc(d[fase].texto||'')}</pre></div>`:'';return h+(d.recibir||d.entregar?`<h3>Firmas</h3>${f('recibir')}${f('entregar')}`:'')};
+// Al marcar "entregado", ofrece la firma de entrega
+document.addEventListener('change',e=>{if(e.target?.name!=='estado'||!e.target.closest('#repForm')||e.target.value!=='entregado')return;if(firmaData().entregar)return;setTimeout(()=>{if($('#pruebaOffer'))return;let w=document.createElement('div');w.id='pruebaOffer';w.innerHTML='<span>✍️ ¿Pedir la firma de entrega al cliente?</span><div class="row"><button type="button" class="primary" data-a="si">Sí, firmar</button><button type="button" data-a="no">Ahora no</button></div>';w.onclick=ev=>{let a=ev.target.dataset.a;if(!a)return;w.remove();if(a==='si')firmaPad('entregar')};document.body.appendChild(w)},400)});
+
 // IMPORTANTE: debe ir al FINAL del archivo, después de todos los wrappers de initTabs
 // (precio, proyectos, impresiones 3D), para que todas las pestañas aparezcan al abrir.
 if(window.Nube?.session)initTabs();
