@@ -177,8 +177,8 @@ function botonesP(){const N={volumen_subir:'Subir volumen',volumen_bajar:'Bajar 
  const v=ventana('botones','Botones','<p>Presiona cada botón. La PC los detecta por el cable USB y se marcan solos.</p><div class="keys" id="kList"></div><p class="muted">El de encendido apaga la pantalla: vuelve a presionarlo para regresar aquí.</p>');
  window._pintaBotones=()=>{const l=v.querySelector('#kList');if(!l)return;l.innerHTML=Object.entries(N).map(([k,n])=>`<div class="key ${botones[k]?'on':''}"><span>${n}</span><span>${botones[k]?'✅ '+new Date(botones[k]*1000).toLocaleTimeString():'⏳'}</span></div>`).join('');if(todosBotones()&&!R.botones){R.botones={estado:'ok',nota:'Detectados por USB'};setTimeout(async()=>{await capturar('botones');enviar()},600);toast('✅ Todos los botones funcionan')}};window._pintaBotones();
  const t=setInterval(leer,1000);limpiar=()=>clearInterval(t)}
-function llamada(){const v=ventana('llamada','Auricular y proximidad',`<div class="card"><b>👂 Auricular (bocina de llamada)</b><p class="muted">Sin hacer llamada: se abre el menú de pruebas del fabricante y suena un tono por el auricular.</p>
- <button id="lFab" class="primary">🔊 Probar auricular</button><p id="lMsg"></p>
+function llamada(){const v=ventana('llamada','Auricular y proximidad',`<div class="card"><b>👂 Auricular (bocina de llamada)</b><p class="muted">Sin hacer llamada: suena un tono por la bocina de arriba. Pégala a tu oído.</p>
+ <button id="lEar" class="primary">🔊 Sonar por el auricular</button><p id="lMsg"></p><button id="lFab" class="hidden">📟 Usar el menú del fabricante</button>
  <div class="row2"><span>Se escucha bien por el auricular</span><span class="bt"><button class="badb" data-k="auricular" data-v="bad">✗</button><button class="okb" data-k="auricular" data-v="ok">✓</button></span></div></div>
  <div class="card"><b>📴 Sensor de proximidad</b><p class="muted">La PC apaga y prende la pantalla para leer el sensor: primero con la mano tapándolo y luego sin la mano.</p>
  <button id="lProxB" class="primary">🖐 Probar sensor</button><p id="lProx" class="big"></p>
@@ -189,6 +189,20 @@ function llamada(){const v=ventana('llamada','Auricular y proximidad',`<div clas
  marcarSel();v.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>elegir(b.dataset.k,b.dataset.v));
  v.querySelector('#lFab').onclick=async()=>{const m=v.querySelector('#lMsg');if(!SID){m.textContent='Ábrelo desde la orden en la PC para usar esta opción.';return}m.textContent='Abriendo…';
   try{const r=await fetch(`/api/prueba/${SID}/fabricante`,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(r.status===404)return sesionPerdida();const d=await r.json();m.textContent=d.mensaje||d.error||''}catch{m.textContent='No se pudo abrir el menú'}};
+ let ear=null;const earStop=()=>{if(!ear)return;try{clearInterval(ear.t);ear.st.getTracks().forEach(t=>t.stop());ear.el.pause();ear.a.close();ear.b.close();ear.ac.close()}catch{}ear=null;const b=v.querySelector('#lEar');if(b)b.textContent='🔊 Sonar por el auricular'};
+v.querySelector('#lEar').onclick=async()=>{const m=v.querySelector('#lMsg');if(ear){earStop();m.textContent='';return}
+  try{m.textContent='Preparando…';const devs=await navigator.mediaDevices.enumerateDevices();let e=devs.find(d=>d.kind==='audioinput'&&/earpiece|auricular|receiver/i.test(d.label));
+   if(!e){await navigator.mediaDevices.getUserMedia({audio:true}).then(s=>s.getTracks().forEach(t=>t.stop()));e=(await navigator.mediaDevices.enumerateDevices()).find(d=>d.kind==='audioinput'&&/earpiece|auricular|receiver/i.test(d.label))}
+   if(!e)throw Error('sin');
+   // Chrome solo usa el auricular en "modo llamada": se hace una llamada falsa dentro del mismo equipo (WebRTC) con un tono
+   const st=await navigator.mediaDevices.getUserMedia({audio:{deviceId:{exact:e.deviceId}}}),ac=new AudioContext(),o=ac.createOscillator(),g=ac.createGain(),dst=ac.createMediaStreamDestination();g.gain.value=.6;o.connect(g).connect(dst);o.start();
+   let f=0;const t=setInterval(()=>{o.frequency.value=[600,900,1200][f++%3]},700);
+   const a=new RTCPeerConnection(),b=new RTCPeerConnection();a.onicecandidate=x=>x.candidate&&b.addIceCandidate(x.candidate);b.onicecandidate=x=>x.candidate&&a.addIceCandidate(x.candidate);
+   dst.stream.getTracks().forEach(tr=>a.addTrack(tr,dst.stream));const got=new Promise(r=>b.ontrack=x=>r(x.streams[0]));
+   const of=await a.createOffer();await a.setLocalDescription(of);await b.setRemoteDescription(of);const an=await b.createAnswer();await b.setLocalDescription(an);await a.setRemoteDescription(an);
+   const el=new Audio();el.srcObject=await got;await el.play();ear={st,ac,a,b,el,t};v.querySelector('#lEar').textContent='⏹ Detener tono';
+   m.textContent='🔊 Sonando por el auricular: pégalo a tu oído. Debe oírse limpio (no por la bocina de abajo).';setTimeout(()=>{if(ear&&ear.el===el){earStop();m.textContent='Tono terminado. Marca si se escuchó bien.'}},20000)}
+  catch(err){earStop();m.textContent='Chrome no deja usar el auricular en este equipo. Usa el menú del fabricante:';v.querySelector('#lFab').className=''}};
  const ciclo=async()=>{const r=await fetch(`/api/prueba/${SID}/proximidad`,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(r.status===404){sesionPerdida();throw 0}return r.json()};
  const cuenta=async(t,el)=>{for(let i=3;i>0;i--){el.textContent=`${t} · ${i}`;await new Promise(r=>setTimeout(r,1000))}};
  v.querySelector('#lProxB').onclick=async e=>{const el=v.querySelector('#lProx'),b=e.target;if(!SID){el.textContent='Ábrelo desde la orden en la PC.';return}b.disabled=true;
@@ -196,7 +210,8 @@ function llamada(){const v=ventana('llamada','Auricular y proximidad',`<div clas
    const tapado=a.ultimo==='cerca';await cuenta(tapado?'✅ Detectó la mano. Ahora QUITA la mano':'❌ No detectó la mano. Ahora QUITA la mano',el);el.textContent='La pantalla se apagará y prenderá…';const c=await ciclo();
    const libre=c.ultimo==='lejos';if(!a.sensor&&!c.sensor){el.textContent='⚠ Este equipo no reporta el sensor por USB: haz una llamada de prueba, acerca el teléfono al oído y marca el resultado.'}
    else if(tapado&&libre){el.textContent='✅ El sensor funciona: detectó cerca y lejos';elegir('proximidad','ok','Detectado por USB')}
-   else el.textContent=`❌ ${tapado?'':'No detectó la mano. '}${libre?'':'No detectó cuando quitaste la mano.'} Repite la prueba o márcalo como falla.`}catch{}b.disabled=false}}
+   else el.textContent=`❌ ${tapado?'':'No detectó la mano. '}${libre?'':'No detectó cuando quitaste la mano.'} Repite la prueba o márcalo como falla.`}catch{}b.disabled=false};
+ limpiar=()=>earStop()}
 function huella(){ventana('huella','Huella / desbloqueo','<p>Ve a <b>Ajustes → Seguridad</b> y registra una huella o rostro de prueba. Desbloquea con ella y luego bórrala.</p><p class="muted">Si el equipo no tiene huella, marca "No aplica".</p>')}
 function sensores(){const v=ventana('sensores','Sensores','<p>Mueve y gira el equipo: los números deben cambiar.</p><div class="card"><div id="sAcc">Acelerómetro: —</div><div id="sGir">Giroscopio: —</div><div id="sOri">Brújula/orientación: —</div></div><p class="muted">Gira el equipo de vertical a horizontal: la pantalla debe rotar (si la rotación automática está activada).</p>');
  const f=n=>n==null?'—':n.toFixed(1);const m=e=>{const a=e.accelerationIncludingGravity||{},r=e.rotationRate||{};v.querySelector('#sAcc').textContent=`Acelerómetro: ${f(a.x)} · ${f(a.y)} · ${f(a.z)}`;v.querySelector('#sGir').textContent=`Giroscopio: ${f(r.alpha)} · ${f(r.beta)} · ${f(r.gamma)}`};
