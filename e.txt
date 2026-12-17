@@ -2,6 +2,9 @@
 # Uso (PowerShell):  $c='XXXX-XXXX'; $m=10; irm francisco139595.github.io/francisco-tech-lab/e.txt | iex
 $ErrorActionPreference = 'SilentlyContinue'
 $ProgressPreference = 'SilentlyContinue'
+$logF = Join-Path $env:TEMP 'ftl-estres.log'
+function Log($t) { try { Add-Content -Path $logF -Value ("{0:HH:mm:ss}  {1}" -f (Get-Date), $t) } catch {} }
+Set-Content -Path $logF -Value "Francisco Tech Lab - estres $(Get-Date)" -ErrorAction SilentlyContinue
 if (-not $c) { $c = Read-Host 'Codigo de la orden (XXXX-XXXX)' }
 $c = ($c -replace '[^A-Za-z0-9]', '').ToUpper() -replace 'O', '0'
 if (-not $m) { $m = 10 }; $m = [int]$m
@@ -13,32 +16,34 @@ $key = [regex]::Match($cfg, "supabasePublishableKey\s*:\s*['""]([^'""]+)").Group
 $h = @{ apikey = $key; 'x-prueba-token' = $c }
 function Leer { @(Invoke-RestMethod -Headers $h ($url + "/rest/v1/pruebas?token=eq.$c&select=dispositivo"))[0] }
 function Mandar($es) {
+  try {
   $row = Leer; if (-not $row) { return }
   $d = $row.dispositivo; if (-not $d) { $d = [pscustomobject]@{} }
   $d | Add-Member -NotePropertyName estres -NotePropertyValue $es -Force
   $hh = $h.Clone(); $hh['Content-Type'] = 'application/json; charset=utf-8'; $hh['Prefer'] = 'return=minimal'
   $json = @{ dispositivo = $d } | ConvertTo-Json -Depth 6 -Compress
-  Invoke-RestMethod -Method Patch -Headers $hh -Body ([Text.Encoding]::UTF8.GetBytes($json)) ($url + "/rest/v1/pruebas?token=eq.$c") | Out-Null
+  Invoke-RestMethod -Method Patch -Headers $hh -Body ([Text.Encoding]::UTF8.GetBytes($json)) ($url + "/rest/v1/pruebas?token=eq.$c") -ErrorAction Stop | Out-Null
+  } catch { Log "No se pudo mandar a la orden: $($_.Exception.Message)" }
 }
 if (-not (Leer)) { Write-Host 'Codigo no valido o caducado. Genera otro desde la orden.' -ForegroundColor Red; return }
 
 Add-Type -TypeDefinition @'
 using System; using System.Threading;
-public static class FtlEstres {
+public static class FtlEstres2 {
   public static volatile bool Parar;
   public static long Ops, ErroresCpu, ErroresRam, MbReservados;
-  public static int Pasadas; public static double Avance;
+  public static int Pasadas; public static double Avance; public static string Error = "";
   static double Bloque() { double x = 0; for (int i = 1; i < 200000; i++) x += Math.Sqrt(i) * Math.Sin(i); return x; }
   public static void Cpu(int hilos) {
     double refv = Bloque();
     for (int t = 0; t < hilos; t++) {
-      var th = new Thread(() => { while (!Parar) { if (Bloque() != refv) Interlocked.Increment(ref ErroresCpu); Interlocked.Increment(ref Ops); } });
+      var th = new Thread(() => { try { while (!Parar) { if (Bloque() != refv) Interlocked.Increment(ref ErroresCpu); Interlocked.Increment(ref Ops); } } catch (Exception ex) { Error += "CPU: " + ex.Message + " "; } });
       th.IsBackground = true; th.Priority = ThreadPriority.BelowNormal; th.Start();
     }
   }
   public static ulong[][] B;
   public static void Ram(long mb) {
-    var th = new Thread(() => {
+    var th = new Thread(() => { try {
       int n = (int)(mb / 256); var lista = new System.Collections.Generic.List<ulong[]>();
       try { for (int i = 0; i < n; i++) { lista.Add(new ulong[33554432]); MbReservados += 256; } } catch (OutOfMemoryException) { }
       B = lista.ToArray(); int pas = 0;
@@ -53,7 +58,7 @@ public static class FtlEstres {
         if (!Parar) { pas++; Pasadas = pas; }
       }
       B = null; lista = null; GC.Collect();
-    });
+    } catch (Exception ex) { Error += "RAM: " + ex.GetType().Name + " " + ex.Message + " "; B = null; GC.Collect(); } });
     th.IsBackground = true; th.Start();
   }
 }
@@ -68,42 +73,49 @@ function Frec { $p = Get-CimInstance Win32_PerfFormattedData_Counters_ProcessorI
 
 $os = Get-CimInstance Win32_OperatingSystem
 $libre = [math]::Floor($os.FreePhysicalMemory / 1024); $total = [math]::Round($os.TotalVisibleMemorySize / 1MB, 1)
-$mb = [math]::Floor($libre * 0.9 / 256) * 256
+$mb = [math]::Max(256, [math]::Floor(($libre * 0.9 - 1024) / 256) * 256)
 $hilos = [Environment]::ProcessorCount
 $tIni = Temp; $fIni = Frec
 Write-Host ''
 Write-Host "ESTRES EXIGENTE $m min: $hilos hilos al 100% + RAM $([math]::Round($mb/1024,1)) GB (90% de la libre; total $total GB)" -ForegroundColor Yellow
 Write-Host 'La computadora se pondra lenta y caliente: es normal. No la cierres. Ctrl+C para cancelar.' -ForegroundColor Yellow
 Write-Host ''
-[FtlEstres]::Cpu($hilos); [FtlEstres]::Ram($mb)
+Log "Inicio: $m min, $hilos hilos, RAM $mb MB de $libre MB libres"
+[FtlEstres2]::Parar = $false; [FtlEstres2]::Ops = 0; [FtlEstres2]::ErroresCpu = 0; [FtlEstres2]::ErroresRam = 0; [FtlEstres2]::MbReservados = 0; [FtlEstres2]::Pasadas = 0; [FtlEstres2]::Avance = 0; [FtlEstres2]::Error = ''
+[FtlEstres2]::Cpu($hilos); [FtlEstres2]::Ram($mb)
 $t0 = Get-Date; $fin = $t0.AddMinutes($m); $T = New-Object System.Collections.ArrayList; $F = New-Object System.Collections.ArrayList; $ult = $t0
 function Estado($estado) {
   $tv = @($T | Where-Object { $_ -ne $null })
-  [ordered]@{ estado = $estado; minutos = $m; hilos = $hilos; ram_mb = [FtlEstres]::MbReservados; ram_total_gb = $total
-    ram_pasadas = [FtlEstres]::Pasadas; ram_errores = [FtlEstres]::ErroresRam; cpu_errores = [FtlEstres]::ErroresCpu
+  [ordered]@{ estado = $estado; minutos = $m; hilos = $hilos; ram_mb = [FtlEstres2]::MbReservados; ram_total_gb = $total
+    ram_pasadas = [FtlEstres2]::Pasadas; ram_errores = [FtlEstres2]::ErroresRam; cpu_errores = [FtlEstres2]::ErroresCpu
     temp_ini = $tIni; temp_ahora = $(if ($tv.Count) { $tv[-1] } else { $null }); temp_max = $(if ($tv.Count) { ($tv | Measure-Object -Maximum).Maximum } else { $null })
     temp_prom = $(if ($tv.Count) { [math]::Round(($tv | Measure-Object -Average).Average, 1) } else { $null })
     temps = @($tv | Select-Object -Last 120)
     frec_ini = $fIni; frec_ahora = $(if ($F.Count) { $F[-1] } else { $null }); frec_fin = $(if ($F.Count) { [math]::Round((@($F | Select-Object -Last 15) | Measure-Object -Average).Average) } else { $null })
-    transcurrido = [int]((Get-Date) - $t0).TotalSeconds; sensor = $(if ($tIni) { 'zona termica ACPI' } else { 'sin sensor' }); actualizado = (Get-Date).ToString('s') }
+    transcurrido = [int]((Get-Date) - $t0).TotalSeconds; sensor = $(if ($tIni) { 'zona termica ACPI' } else { 'sin sensor' }); error = [FtlEstres2]::Error; actualizado = (Get-Date).ToString('s') }
 }
 try {
   Mandar (Estado 'corriendo')
   while ((Get-Date) -lt $fin) {
     Start-Sleep -Seconds 2
+    try {
     $t = Temp; $f = Frec; [void]$T.Add($t); [void]$F.Add($f)
     $rest = $fin - (Get-Date); if ($rest.Ticks -lt 0) { $rest = [TimeSpan]::Zero }
-    $line = "{0:mm\:ss} restantes | temp {1} | velocidad {2} | RAM {3:N1} GB pasada {4} ({5:N0}%) | errores RAM {6} CPU {7}   " -f $rest, $(if ($t) { "$t C" } else { 'n/d' }), $(if ($f) { "$f%" } else { 'n/d' }), ([FtlEstres]::MbReservados / 1024), ([FtlEstres]::Pasadas + 1), [FtlEstres]::Avance, [FtlEstres]::ErroresRam, [FtlEstres]::ErroresCpu
+    $line = "{0:mm\:ss} restantes | temp {1} | velocidad {2} | RAM {3:N1} GB pasada {4} ({5:N0}%) | errores RAM {6} CPU {7}   " -f $rest, $(if ($t) { "$t C" } else { 'n/d' }), $(if ($f) { "$f%" } else { 'n/d' }), ([FtlEstres2]::MbReservados / 1024), ([FtlEstres2]::Pasadas + 1), [FtlEstres2]::Avance, [FtlEstres2]::ErroresRam, [FtlEstres2]::ErroresCpu
     Write-Host ("`r" + $line) -NoNewline
-    if (((Get-Date) - $ult).TotalSeconds -ge 10) { Mandar (Estado 'corriendo'); $ult = Get-Date }
+    if (((Get-Date) - $ult).TotalSeconds -ge 10) { Mandar (Estado 'corriendo'); $ult = Get-Date; Log $line }
+    } catch { Log "Error en la vuelta: $($_.Exception.Message)" }
   }
 } finally {
-  [FtlEstres]::Parar = $true; Start-Sleep -Seconds 2
+  [FtlEstres2]::Parar = $true; Start-Sleep -Seconds 2
   $r = Estado $(if ((Get-Date) -lt $fin) { 'cancelado' } else { 'fin' }); Mandar $r
   Write-Host ''; Write-Host ''
   Write-Host ("Temperatura: inicio {0} C, maxima {1} C, promedio {2} C" -f $r.temp_ini, $r.temp_max, $r.temp_prom)
   Write-Host ("Velocidad del procesador: inicio {0}%, al final {1}%" -f $r.frec_ini, $r.frec_fin)
   Write-Host ("RAM: {0:N1} GB, {1} pasadas completas, {2} errores | CPU: {3} errores" -f ($r.ram_mb / 1024), $r.ram_pasadas, $r.ram_errores, $r.cpu_errores)
+  if ([FtlEstres2]::Error) { Write-Host "Aviso: $([FtlEstres2]::Error)" -ForegroundColor Yellow; Log "Error interno: $([FtlEstres2]::Error)" }
+  Log "Fin: $($r.estado), $($r.transcurrido) s"
+  Write-Host "Registro: $logF"
   if (-not $r.temp_ini) { Write-Host 'Esta computadora no expone su temperatura a Windows: para verla usa HWiNFO.' -ForegroundColor Yellow }
   Write-Host 'Listo: los resultados ya llegaron a la orden.' -ForegroundColor Green
 }
