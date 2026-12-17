@@ -58,3 +58,10 @@ body.menu-open .sidebar{display:flex;z-index:60;width:240px;box-shadow:0 0 0 100
 .patSvg{background:#0002;border-radius:8px}
 #patBtn.attention{outline:3px solid #f59e0b;animation:pulse 1s 4}
 @keyframes pulse{50%{transform:scale(1.06)}}
+.patPreview{cursor:zoom-in}
+.patChip{display:inline-block;padding:4px 10px;border-radius:999px;background:#0002;font-size:13px}
+#lockBig{position:fixed;inset:0;background:#000c;z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px}
+#lockBig .lbBox{background:var(--panel,#1f2937);color:inherit;border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:14px;align-items:center;width:min(360px,94vw)}
+#lockBig .lbPat{width:min(300px,80vw);aspect-ratio:1;background:#0003;border-radius:14px}
+#lockBig .lbTxt{font-size:18px;font-weight:600;letter-spacing:1px}
+#lockBig .lbPass{font-size:34px;font-weight:700;word-break:break-all;text-align:center;background:#0003;padding:16px 20px;border-radius:12px;width:100%}
