@@ -282,17 +282,24 @@ box.innerHTML=`<div class="row"><button type="button" onclick="pruebaModal('ingr
 ${a?`<p><b>Ingreso:</b> ${ca.ok} funcionan · ${ca.bad} fallan${ca.np?` · ${ca.np} sin probar (equipo apagado)`:''} <small class="muted">${esc(pruebaFecha(a))}</small>${a.obs?`<br><small>${esc(a.obs)}</small>`:''}</p>`:'<p class="muted">Sin prueba de ingreso.</p>'}
 ${b?`<p><b>Entrega:</b> ${cb.ok} funcionan · ${cb.bad} fallan <small class="muted">${esc(pruebaFecha(b))}</small>${b.obs?`<br><small>${esc(b.obs)}</small>`:''}</p>`:''}
 ${a&&b?pruebaComparar(a,b):''}${legacy}`}
-function pruebaModal(fase){let t=pruebaTipo(),items=pruebaItems(t),d=pruebaData(),cur=d[fase]?.items||{},prev=fase==='entrega'?d.ingreso?.items||{}:null;
+function pruebaModal(fase,opts={}){let t=pruebaTipo(),items=pruebaItems(t),d=pruebaData(),cur=d[fase]?.items||{},prev=fase==='entrega'?d.ingreso?.items||{}:null;
 let st={};items.forEach(k=>st[k]=cur[k]||(prev&&prev[k]?prev[k]:'na'));
 let ov=document.createElement('div');ov.id='pruebaModal';
 let row=k=>`<div class="pmRow" data-k="${esc(k)}"><span class="pmName">${esc(k)}${prev?` <small class="muted">(antes: ${PRUEBA_EST[prev[k]||'na']})</small>`:''}</span><span class="pmBtns">${Object.keys(PRUEBA_EST).map(v=>`<button type="button" data-v="${v}" class="${st[k]===v?'on '+v:''}">${PRUEBA_EST[v]}</button>`).join('')}</span></div>`;
-ov.innerHTML=`<div class="pmBox"><h3>🧪 Prueba de ${fase==='ingreso'?'ingreso (antes de reparar)':'entrega (después de reparar)'}</h3><div class="row"><button type="button" data-all="ok">Todo funciona</button><button type="button" data-off>⏻ Llegó apagado / no enciende</button><button type="button" data-all="na">Limpiar</button></div><div class="pmList">${items.map(row).join('')}</div><label>Observaciones<textarea class="pmObs" placeholder="Ej.: rayón en esquina, mancha en pantalla…">${esc(d[fase]?.obs||'')}</textarea></label><div class="row"><button type="button" data-x>Cancelar</button><button type="button" class="primary" data-save>✔ Guardar prueba</button></div></div>`;
+ov.innerHTML=`<div class="pmBox"><h3>🧪 Prueba de ${fase==='ingreso'?'ingreso (antes de reparar)':'entrega (después de reparar)'}</h3><div class="telRow"><button type="button" class="primary" data-tel>📱 Hacerla en el teléfono (menú de pruebas)</button><span class="telSt muted"></span></div><div class="row"><button type="button" data-all="ok">Todo funciona</button><button type="button" data-off>⏻ Llegó apagado / no enciende</button><button type="button" data-all="na">Limpiar</button></div><div class="pmList">${items.map(row).join('')}</div><label>Observaciones<textarea class="pmObs" placeholder="Ej.: rayón en esquina, mancha en pantalla…">${esc(d[fase]?.obs||'')}</textarea></label><div class="row"><button type="button" data-x>Cancelar</button><button type="button" class="primary" data-save>✔ Guardar prueba</button></div></div>`;
 let paint=()=>ov.querySelectorAll('.pmRow').forEach(r=>{let k=r.dataset.k;r.querySelectorAll('[data-v]').forEach(b=>b.className=st[k]===b.dataset.v?'on '+b.dataset.v:'')});
 ov.onclick=e=>{let b=e.target.closest('button');if(e.target===ov||b?.dataset.x!==undefined){ov.remove();return}if(!b)return;
 if(b.dataset.v){st[b.closest('.pmRow').dataset.k]=b.dataset.v;paint()}
 else if(b.dataset.all){items.forEach(k=>st[k]=b.dataset.all);paint()}
 else if(b.dataset.off!==undefined){items.forEach(k=>st[k]=k==='Enciende'?'bad':'np');paint();let o=ov.querySelector('.pmObs');if(!o.value.trim())o.value='El equipo llegó apagado / no enciende: no se pudieron verificar sus funciones al recibirlo.'}
 else if(b.dataset.save!==undefined){let d2=pruebaData();d2[fase]={fecha:new Date().toISOString(),tipo:t,items:{...st},obs:ov.querySelector('.pmObs').value.trim()};pruebaSave(d2);ov.remove();toast('Prueba de '+fase+' guardada. Recuerda Guardar la orden.')}};
+
+let telTimer=null;const telSt=ov.querySelector('.telSt');
+const telAplicar=d=>{let m=pruebaMapTelefono(d,items),n=0;for(const [k,v] of Object.entries(m)){st[k]=v;n++}paint();telSt.textContent=d.terminada?`✅ El teléfono terminó (${n} resultados): revisa y guarda`:`📱 Recibidos ${n} resultados… sigue en el teléfono`};
+const telIniciar=async()=>{try{telSt.textContent='Abriendo el menú en el teléfono…';let devs=(await api('/api/adb/dispositivos')).filter(x=>x.estado==='device');if(!devs.length){telSt.textContent='Conecta el equipo por USB (con depuración activada)';return}
+ let r=await post('/api/adb/'+encodeURIComponent(devs[0].serial)+'/abrir_pruebas',{reparacion_id:(typeof editing!=='undefined'&&editing)||null,fase,tipo:t});telSt.textContent='📱 Menú abierto en el teléfono · esperando resultados…';clearInterval(telTimer);
+ telTimer=setInterval(async()=>{if(!ov.isConnected){clearInterval(telTimer);return}try{let x=await fetch('/api/prueba/'+r.sesion);if(!x.ok){clearInterval(telTimer);telSt.textContent='La sesión de prueba terminó';return}let d=await x.json();telAplicar(d);if(d.terminada)clearInterval(telTimer)}catch{}},2000)}catch(e){telSt.textContent='No se pudo abrir: '+e.message}};
+ov.querySelector('[data-tel]').onclick=telIniciar;if(opts.telefono)setTimeout(telIniciar,50);
 document.body.appendChild(ov)}
 function pruebaOmitidos(){try{return JSON.parse(localStorage.getItem('ftl.pruebas.omitir')||'[]')}catch{return[]}}
 function pruebaOfrecer(fase,serial){if(pruebaData()[fase]||$('#pruebaOffer'))return;if(fase==='ingreso'&&serial&&pruebaOmitidos().includes(serial))return;
@@ -359,6 +366,23 @@ const _renderPruebasPanelF=renderPruebasPanel;renderPruebasPanel=function(det){f
 const _pruebaPrintHtmlF=pruebaPrintHtml;pruebaPrintHtml=function(){let h=_pruebaPrintHtmlF(),d=firmaData();let f=fase=>d[fase]?`<div class="printFirma"><img src="${d[fase].img}" alt=""><div>${esc(d[fase].nombre)} · ${esc(new Date(d[fase].fecha).toLocaleString())}</div><div>Firma ${fase==='recibir'?'al recibir':'al entregar'}</div><pre class="fpPre">${esc(d[fase].texto||'')}</pre></div>`:'';return h+(d.recibir||d.entregar?`<h3>Firmas</h3>${f('recibir')}${f('entregar')}`:'')};
 // Al marcar "entregado", ofrece la firma de entrega
 document.addEventListener('change',e=>{if(e.target?.name!=='estado'||!e.target.closest('#repForm')||e.target.value!=='entregado')return;if(firmaData().entregar)return;setTimeout(()=>{if($('#pruebaOffer'))return;let w=document.createElement('div');w.id='pruebaOffer';w.innerHTML='<span>✍️ ¿Pedir la firma de entrega al cliente?</span><div class="row"><button type="button" class="primary" data-a="si">Sí, firmar</button><button type="button" data-a="no">Ahora no</button></div>';w.onclick=ev=>{let a=ev.target.dataset.a;if(!a)return;w.remove();if(a==='si')firmaPad('entregar')};document.body.appendChild(w)},400)});
+
+// Resultados del menú de pruebas del teléfono → renglones de la prueba de la orden
+function pruebaMapTelefono(d,items){const R=d.resultados||{},A=d.auto||{},B=d.botones||{},out={};
+ const conv=e=>e==='ok'?'ok':e==='bad'?'bad':e==='np'?'np':'na';
+ const val=id=>R[id]?conv(R[id].estado):A[id]?conv(A[id].estado):null;
+ const put=(prefs,v)=>{if(!v)return;let k=items.find(it=>prefs.some(p=>it.toLowerCase().startsWith(p)));if(k)out[k]=v};
+ put(['enciende'],val('enciende'));put(['pantalla'],val('pantalla'));
+ let ta=val('tactil'),mu=val('multitactil');put(['táctil'],ta==='bad'||mu==='bad'?'bad':ta||mu);
+ put(['botón de encendido'],B.encendido?'ok':(R.botones?.estado==='bad'?'bad':null));
+ put(['botones de volumen'],B.volumen_subir&&B.volumen_bajar?'ok':(R.botones?.estado==='bad'?'bad':null));
+ put(['cámara trasera'],val('camara_trasera'));put(['cámara frontal'],val('camara_frontal'));put(['flash'],val('flash'));
+ put(['bocina'],val('bocina'));put(['micrófono'],val('microfono'));put(['auricular'],val('auricular'));put(['sensor de proximidad'],val('proximidad'));
+ put(['vibración'],val('vibracion'));put(['sim'],val('sim'));put(['carga'],val('carga'));put(['wi-fi'],val('wifi'));put(['bluetooth'],val('bluetooth'));
+ put(['gps'],val('gps'));put(['huella'],val('huella'));put(['sensores'],val('sensores'));
+ return out}
+// El botón viejo "Abrir pruebas en el teléfono" ahora abre la prueba de la orden con el menú nuevo
+const _openTestsSolo=openTests;openTests=function(){if(!$('#repForm'))return _openTestsSolo();let d=pruebaData();pruebaModal(d.ingreso?'entrega':'ingreso',{telefono:true})};
 
 // IMPORTANTE: debe ir al FINAL del archivo, después de todos los wrappers de initTabs
 // (precio, proyectos, impresiones 3D), para que todas las pestañas aparezcan al abrir.

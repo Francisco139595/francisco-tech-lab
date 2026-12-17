@@ -90,3 +90,5 @@ body.menu-open .sidebar{display:flex;z-index:60;width:240px;box-shadow:0 0 0 100
 .firmaChip img{width:90px;height:34px;object-fit:contain;background:#fff;border-radius:6px}
 .confOk{color:#16a34a;font-weight:600}
 .printFirma img{width:260px;border-bottom:1px solid #000}
+#pruebaModal .telRow{display:flex;flex-direction:column;gap:4px;padding:10px;border-radius:12px;background:var(--soft,#eef1ff)}
+#pruebaModal .pmBtns button.on.np{background:#b45309;color:#fff}
