@@ -69,13 +69,20 @@ function Temp {
   $v = @($z | ForEach-Object { if ($_.HighPrecisionTemperature) { $_.HighPrecisionTemperature / 10 } elseif ($_.Temperature) { $_.Temperature } } | Where-Object { $_ -gt 250 })
   if ($v.Count) { [math]::Round((($v | Measure-Object -Maximum).Maximum) - 273.15, 1) } else { $null }
 }
+$smi = @((Get-Command nvidia-smi.exe -ErrorAction SilentlyContinue).Source, "$env:WINDIR\System32\nvidia-smi.exe", "$env:ProgramFiles\NVIDIA Corporation\NVSMI\nvidia-smi.exe") | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+function Gpu {
+  if (-not $smi) { return $null }
+  try { $l = @(& $smi --query-gpu=temperature.gpu,utilization.gpu,name --format=csv,noheader,nounits 2>$null)[0]
+    if ($l) { $p = $l -split ',\s*'; return @{ t = [int]$p[0]; u = [int]$p[1]; n = $p[2].Trim() } } } catch {}
+  return $null
+}
 function Frec { $p = Get-CimInstance Win32_PerfFormattedData_Counters_ProcessorInformation -Filter "Name='_Total'"; if ($p) { [int]$p.PercentProcessorPerformance } else { $null } }
 
 $os = Get-CimInstance Win32_OperatingSystem
 $libre = [math]::Floor($os.FreePhysicalMemory / 1024); $total = [math]::Round($os.TotalVisibleMemorySize / 1MB, 1)
 $mb = [math]::Max(256, [math]::Floor(($libre * 0.9 - 1024) / 256) * 256)
 $hilos = [Environment]::ProcessorCount
-$tIni = Temp; $fIni = Frec
+$tIni = Temp; $fIni = Frec; $g0 = Gpu; $gIni = $(if ($g0) { $g0.t } else { $null }); $gNom = $(if ($g0) { $g0.n } else { '' }); $GT = New-Object System.Collections.ArrayList; $GU = New-Object System.Collections.ArrayList
 Write-Host ''
 Write-Host "ESTRES EXIGENTE $m min: $hilos hilos al 100% + RAM $([math]::Round($mb/1024,1)) GB (90% de la libre; total $total GB)" -ForegroundColor Yellow
 Write-Host 'La computadora se pondra lenta y caliente: es normal. No la cierres. Ctrl+C para cancelar.' -ForegroundColor Yellow
@@ -91,6 +98,8 @@ function Estado($estado) {
     temp_ini = $tIni; temp_ahora = $(if ($tv.Count) { $tv[-1] } else { $null }); temp_max = $(if ($tv.Count) { ($tv | Measure-Object -Maximum).Maximum } else { $null })
     temp_prom = $(if ($tv.Count) { [math]::Round(($tv | Measure-Object -Average).Average, 1) } else { $null })
     temps = @($tv | Select-Object -Last 120)
+    gpu_nombre = $gNom; gpu_temp_ini = $gIni; gpu_temp_ahora = $(if ($GT.Count) { $GT[-1] } else { $null }); gpu_temp_max = $(if ($GT.Count) { ($GT | Measure-Object -Maximum).Maximum } else { $null })
+    gpu_uso_ahora = $(if ($GU.Count) { $GU[-1] } else { $null }); gpu_uso_prom = $(if ($GU.Count) { [math]::Round(($GU | Measure-Object -Average).Average) } else { $null }); gpu_temps = @($GT | Select-Object -Last 120)
     frec_ini = $fIni; frec_ahora = $(if ($F.Count) { $F[-1] } else { $null }); frec_fin = $(if ($F.Count) { [math]::Round((@($F | Select-Object -Last 15) | Measure-Object -Average).Average) } else { $null })
     transcurrido = [int]((Get-Date) - $t0).TotalSeconds; sensor = $(if ($tIni) { 'zona termica ACPI' } else { 'sin sensor' }); error = [FtlEstres2]::Error; actualizado = (Get-Date).ToString('s') }
 }
@@ -99,9 +108,9 @@ try {
   while ((Get-Date) -lt $fin) {
     Start-Sleep -Seconds 2
     try {
-    $t = Temp; $f = Frec; [void]$T.Add($t); [void]$F.Add($f)
+    $t = Temp; $f = Frec; [void]$T.Add($t); [void]$F.Add($f); $g = Gpu; if ($g) { [void]$GT.Add($g.t); [void]$GU.Add($g.u) }
     $rest = $fin - (Get-Date); if ($rest.Ticks -lt 0) { $rest = [TimeSpan]::Zero }
-    $line = "{0:mm\:ss} restantes | temp {1} | velocidad {2} | RAM {3:N1} GB pasada {4} ({5:N0}%) | errores RAM {6} CPU {7}   " -f $rest, $(if ($t) { "$t C" } else { 'n/d' }), $(if ($f) { "$f%" } else { 'n/d' }), ([FtlEstres2]::MbReservados / 1024), ([FtlEstres2]::Pasadas + 1), [FtlEstres2]::Avance, [FtlEstres2]::ErroresRam, [FtlEstres2]::ErroresCpu
+    $line = "{0:mm\:ss} restantes | temp {1} | velocidad {2} | $(if ($g) { "grafica $($g.t) C $($g.u)% | " }) RAM {3:N1} GB pasada {4} ({5:N0}%) | errores RAM {6} CPU {7}   " -f $rest, $(if ($t) { "$t C" } else { 'n/d' }), $(if ($f) { "$f%" } else { 'n/d' }), ([FtlEstres2]::MbReservados / 1024), ([FtlEstres2]::Pasadas + 1), [FtlEstres2]::Avance, [FtlEstres2]::ErroresRam, [FtlEstres2]::ErroresCpu
     Write-Host ("`r" + $line) -NoNewline
     if (((Get-Date) - $ult).TotalSeconds -ge 10) { Mandar (Estado 'corriendo'); $ult = Get-Date; Log $line }
     } catch { Log "Error en la vuelta: $($_.Exception.Message)" }
@@ -111,6 +120,7 @@ try {
   $r = Estado $(if ((Get-Date) -lt $fin) { 'cancelado' } else { 'fin' }); Mandar $r
   Write-Host ''; Write-Host ''
   Write-Host ("Temperatura: inicio {0} C, maxima {1} C, promedio {2} C" -f $r.temp_ini, $r.temp_max, $r.temp_prom)
+  if ($GT.Count) { Write-Host ("Tarjeta grafica {0}: inicio {1} C, maxima {2} C, uso promedio {3}%" -f $r.gpu_nombre, $r.gpu_temp_ini, $r.gpu_temp_max, $r.gpu_uso_prom) }
   Write-Host ("Velocidad del procesador: inicio {0}%, al final {1}%" -f $r.frec_ini, $r.frec_fin)
   Write-Host ("RAM: {0:N1} GB, {1} pasadas completas, {2} errores | CPU: {3} errores" -f ($r.ram_mb / 1024), $r.ram_pasadas, $r.ram_errores, $r.cpu_errores)
   if ([FtlEstres2]::Error) { Write-Host "Aviso: $([FtlEstres2]::Error)" -ForegroundColor Yellow; Log "Error interno: $([FtlEstres2]::Error)" }

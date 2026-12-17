@@ -47,6 +47,15 @@ def temp():
     v = [int(rd(z + '/temp')) for z in glob.glob('/sys/class/thermal/thermal_zone*') if rd(z + '/temp').lstrip('-').isdigit()]
     return round(max(v) / 1000, 1) if v else None
 
+import shutil, subprocess
+SMI = shutil.which('nvidia-smi')
+def gpu():
+    if not SMI: return None
+    try:
+        l = subprocess.run([SMI, '--query-gpu=temperature.gpu,utilization.gpu,name', '--format=csv,noheader,nounits'], capture_output=True, text=True, timeout=5).stdout.splitlines()[0]
+        p = [x.strip() for x in l.split(',')]; return {'t': int(p[0]), 'u': int(p[1]), 'n': p[2]}
+    except Exception: return None
+
 def frec():
     cur = [int(rd(f)) for f in glob.glob('/sys/devices/system/cpu/cpu*/cpufreq/scaling_cur_freq') if rd(f).isdigit()]
     mx = [int(rd(f)) for f in glob.glob('/sys/devices/system/cpu/cpu*/cpufreq/cpuinfo_max_freq') if rd(f).isdigit()]
@@ -75,7 +84,7 @@ if __name__ == '__main__':
     mb = max(256, int(libre * 0.9 - 512) // 256 * 256); hilos = os.cpu_count()
     X = mp.get_context('fork')
     parar = X.Value('b', 0); ops = X.Value('q', 0); ecpu = X.Value('q', 0); res = X.Value('q', 0); pas = X.Value('i', 0); eram = X.Value('q', 0); av = X.Value('d', 0)
-    tIni, fIni = temp(), frec()
+    tIni, fIni = temp(), frec(); g0 = gpu(); GT, GU = [], []
     print(f'\nESTRES EXIGENTE {m:g} min: {hilos} hilos al 100% + RAM {mb/1024:.1f} GB (90% de la libre; total {total} GB)')
     print('La computadora se pondra lenta y caliente: es normal. Ctrl+C para cancelar.\n')
     P = [X.Process(target=cpu_hilo, args=(parar, ops, ecpu), daemon=True) for _ in range(hilos)]
@@ -86,13 +95,15 @@ if __name__ == '__main__':
         tv = [x for x in T if x is not None]; fv = [x for x in F if x is not None]
         return {'estado': e, 'minutos': m, 'hilos': hilos, 'ram_mb': res.value, 'ram_total_gb': total, 'ram_pasadas': pas.value, 'ram_errores': eram.value,
                 'cpu_errores': ecpu.value, 'temp_ini': tIni, 'temp_ahora': tv[-1] if tv else None, 'temp_max': max(tv) if tv else None,
-                'temp_prom': round(sum(tv) / len(tv), 1) if tv else None, 'temps': tv[-120:], 'frec_ini': fIni, 'frec_ahora': fv[-1] if fv else None,
+                'temp_prom': round(sum(tv) / len(tv), 1) if tv else None, 'temps': tv[-120:], 'gpu_nombre': g0['n'] if g0 else '', 'gpu_temp_ini': g0['t'] if g0 else None, 'gpu_temp_ahora': GT[-1] if GT else None, 'gpu_temp_max': max(GT) if GT else None, 'gpu_uso_ahora': GU[-1] if GU else None, 'gpu_uso_prom': round(sum(GU) / len(GU)) if GU else None, 'gpu_temps': GT[-120:], 'frec_ini': fIni, 'frec_ahora': fv[-1] if fv else None,
                 'frec_fin': round(sum(fv[-15:]) / len(fv[-15:])) if fv else None, 'transcurrido': int(time.time() - t0),
                 'sensor': 'coretemp' if tIni else 'sin sensor', 'actualizado': datetime.datetime.now().isoformat(timespec='seconds')}
     e = 'fin'
     try:
         while time.time() < fin:
-            time.sleep(2); t, f = temp(), frec(); T.append(t); F.append(f); r = max(0, int(fin - time.time()))
+            time.sleep(2); t, f = temp(), frec(); T.append(t); F.append(f); g = gpu()
+            if g: GT.append(g['t']); GU.append(g['u'])
+            r = max(0, int(fin - time.time()))
             print(f'\r{r//60:02d}:{r%60:02d} restantes | temp {t} C | velocidad {f}% | RAM {res.value/1024:.1f} GB pasada {pas.value+1} ({av.value:.0f}%) | errores RAM {eram.value} CPU {ecpu.value}   ', end='', flush=True)
             if time.time() - ult >= 10: mandar(estado('corriendo')); ult = time.time()
     except KeyboardInterrupt: e = 'cancelado'
