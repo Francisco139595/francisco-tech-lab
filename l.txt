@@ -1,0 +1,58 @@
+# Francisco Tech Lab - datos de esta computadora (Linux). Uso:
+#   curl -s francisco139595.github.io/francisco-tech-lab/l.txt | python3 - CODIGO
+import json, os, re, subprocess, sys, urllib.request, datetime, shutil, glob
+def sh(c):
+    try: return subprocess.run(c, shell=True, capture_output=True, text=True, timeout=10).stdout.strip()
+    except Exception: return ''
+def rd(p):
+    try: return open(p).read().strip()
+    except Exception: return ''
+c = re.sub(r'[^A-Za-z0-9]', '', sys.argv[1] if len(sys.argv) > 1 else input('Codigo de la orden: ')).upper().replace('O', '0')
+base = 'https://francisco139595.github.io/francisco-tech-lab/'
+cfg = urllib.request.urlopen(base + 'config.js').read().decode()
+url = re.search(r"supabaseUrl\s*:\s*['\"]([^'\"]+)", cfg).group(1).rstrip('/')
+key = re.search(r"supabasePublishableKey\s*:\s*['\"]([^'\"]+)", cfg).group(1)
+H = {'apikey': key, 'x-prueba-token': c}
+q = urllib.request.Request(f'{url}/rest/v1/pruebas?token=eq.{c}&select=dispositivo', headers=H)
+rows = json.load(urllib.request.urlopen(q))
+if not rows: sys.exit('Codigo no valido o caducado. Genera otro desde la orden.')
+print('Leyendo datos del equipo...')
+dmi = lambda k: rd('/sys/class/dmi/id/' + k)
+mem_kb = int(re.search(r'MemTotal:\s+(\d+)', rd('/proc/meminfo')).group(1))
+cpu = re.search(r'model name\s*:\s*(.+)', rd('/proc/cpuinfo'))
+discos = []
+for d in sh('lsblk -dno NAME,SIZE,ROTA,MODEL,TYPE').splitlines():
+    p = d.split()
+    if len(p) >= 4 and p[-1] == 'disk' and not p[0].startswith(('loop', 'zram')):
+        discos.append(f"{' '.join(p[3:-1])} {p[1]} {'HDD' if p[2]=='1' else 'SSD'}".strip())
+du = shutil.disk_usage('/')
+os_rel = re.search(r'PRETTY_NAME="([^"]+)"', rd('/etc/os-release'))
+info = {
+    'fabricante': dmi('sys_vendor'), 'modelo': (dmi('product_name') + (f" ({dmi('product_version')})" if dmi('product_version') and not re.search('default|none|not', dmi('product_version'), re.I) else '')),
+    'serie': dmi('product_serial') or '(requiere sudo)',
+    'procesador': re.sub(r'\s+', ' ', cpu.group(1)) if cpu else '',
+    'nucleos': f"{sh('nproc --all')} hilos",
+    'ram': f"{-(-mem_kb // 1048576)} GB",
+    'graficas': ' + '.join(re.sub(r'^.*?: ', '', l) for l in sh("lspci | grep -Ei 'vga|3d|display'").splitlines()),
+    'discos': ' + '.join(discos),
+    'disco_c': f"{round(du.total / 1e9)} GB, libres {round(du.free / 1e9)} GB",
+    'sistema': os_rel.group(1) if os_rel else sh('uname -sr'),
+    'bios': dmi('bios_version'),
+}
+for b in glob.glob('/sys/class/power_supply/BAT*'):
+    full = rd(b + '/energy_full') or rd(b + '/charge_full'); des = rd(b + '/energy_full_design') or rd(b + '/charge_full_design')
+    t = f"carga {rd(b + '/capacity')}%"
+    if full and des and int(des):
+        s = round(int(full) * 100 / int(des)); info['bateria_salud'] = s; t = f"salud {s}%, " + t
+    cyc = rd(b + '/cycle_count')
+    if cyc and cyc != '0': t += f", {cyc} ciclos"
+    info['bateria'] = t; break
+info['leido'] = datetime.datetime.now().isoformat(timespec='seconds')
+d = rows[0].get('dispositivo') or {}; d['info'] = info
+q = urllib.request.Request(f'{url}/rest/v1/pruebas?token=eq.{c}', method='PATCH', data=json.dumps({'dispositivo': d}).encode(),
+                           headers={**H, 'Content-Type': 'application/json', 'Prefer': 'return=minimal'})
+urllib.request.urlopen(q)
+print()
+for k, v in info.items():
+    if k != 'leido': print(f'{k:<13} {v}')
+print('\nListo: los datos ya llegaron a la orden.')

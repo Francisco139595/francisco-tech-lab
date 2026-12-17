@@ -304,8 +304,8 @@ const lapIniciar=async()=>{const box=ov.querySelector('.lapLink');try{telSt.text
  const base=(window.TALLER_CONFIG?.publicUrl||'https://francisco139595.github.io/francisco-tech-lab/orden.html').replace(/orden\.html.*$/,''),url=`${base}pruebas.html?p=${tok}&t=${t}&f=${fase}`,corta=base.replace(/^https?:\/\//,'')+'p',cod=tok.slice(0,4)+'-'+tok.slice(4);
  box.className='lapLink';box.innerHTML=`<b>En la ${t==='pc'?'computadora':'laptop'} reparada abre (con Chrome o Edge):</b><div class="lapUrl">${esc(corta)}</div><span>y escribe este código:</span><div class="lapCode">${cod}</div><span class="muted">Sirve solo para esta prueba y caduca en 12 horas.</span><div class="row"><button type="button" data-copy>📋 Copiar enlace completo</button></div>`;
  box.querySelector('[data-copy]').onclick=()=>{navigator.clipboard.writeText(url);toast('Enlace copiado')};telSt.textContent='Esperando resultados de la '+(t==='pc'?'computadora':'laptop')+'…';clearInterval(telTimer);
- telTimer=setInterval(async()=>{if(!ov.isConnected){clearInterval(telTimer);return}try{const a=await api('/rest/v1/pruebas?token=eq.'+tok+'&select=resultados');const r=a?.[0]?.resultados;if(!r?.items)return;
-  telAplicar({resultados:r.items,terminada:r.terminada});{const ob=ov.querySelector('.pmObs');for(const [k,pre] of [['equipo','Equipo:'],['cpu','Procesador '],['gpu','Tarjeta gráfica '],['ram','RAM:']]){const n=r.items[k]?.nota;if(n&&ob&&!ob.value.includes(n)){ob.value=ob.value.split('\n').filter(l=>l&&!l.startsWith(pre)).concat(n).join('\n')}}}if(r.terminada){clearInterval(telTimer);api('/rest/v1/pruebas?token=eq.'+tok,{method:'DELETE',headers:{Prefer:'return=minimal'}}).catch(()=>{});box.className='lapLink hidden'}}catch{}},3000)}catch(e){telSt.textContent='No se pudo crear el enlace: '+e.message}};
+ telTimer=setInterval(async()=>{if(!ov.isConnected){clearInterval(telTimer);return}try{const a=await api('/rest/v1/pruebas?token=eq.'+tok+'&select=resultados,dispositivo');const inf=a?.[0]?.dispositivo?.info;if(inf)lapInfo(ov,inf);const r=a?.[0]?.resultados;if(!r?.items)return;
+  telAplicar({resultados:r.items,terminada:r.terminada});{const ob=ov.querySelector('.pmObs');for(const [k,pre] of [['equipo','Equipo:'],['cpu','Procesador '],['gpu','Tarjeta gráfica '],['ram','RAM:']]){const n=r.items[k]?.nota;if(k==='equipo'&&ov._infoVisto)continue;if(n&&ob&&!ob.value.includes(n)){ob.value=ob.value.split('\n').filter(l=>l&&!l.startsWith(pre)).concat(n).join('\n')}}}if(r.terminada){clearInterval(telTimer);api('/rest/v1/pruebas?token=eq.'+tok,{method:'DELETE',headers:{Prefer:'return=minimal'}}).catch(()=>{});box.className='lapLink hidden'}}catch{}},3000)}catch(e){telSt.textContent='No se pudo crear el enlace: '+e.message}};
 ov.querySelector('[data-lap]')&&(ov.querySelector('[data-lap]').onclick=lapIniciar);
 ov.querySelector('[data-tel]')&&(ov.querySelector('[data-tel]').onclick=telIniciar);if(opts.telefono&&ov.querySelector('[data-tel]'))setTimeout(telIniciar,50);
 document.body.appendChild(ov)}
@@ -424,6 +424,16 @@ async function imeiPantalla(form,serial){const ov=document.createElement('div');
 let pruebaCola=[];
 async function pruebaSubirCola(id){const cola=pruebaCola;pruebaCola=[];if(!id)return;for(const c of cola){try{let b=await compress(c.blob),data=await new Promise(ok=>{let fr=new FileReader();fr.onload=()=>ok(fr.result);fr.readAsDataURL(b)});await post(`/api/reparaciones/${id}/fotos`,{etapa:c.etapa,descripcion:c.nombre,imagen:data})}catch(e){console.warn('Captura no guardada',e)}}}
 const _formRepCola=formRep;formRep=function(){pruebaCola=[];return _formRepCola.apply(this,arguments)};
+
+// Datos completos de una laptop/PC (los manda el comando w.txt / l.txt a la tabla pruebas)
+function lapInfo(ov,inf){if(ov._infoVisto===inf.leido)return;ov._infoVisto=inf.leido;
+ const E=[['Fabricante',inf.fabricante],['Modelo',inf.modelo],['N.º de serie',inf.serie],['Procesador',inf.procesador],['Núcleos',inf.nucleos],['RAM',inf.ram+(inf.ram_modulos?' ('+inf.ram_modulos+')':'')],['Tarjeta gráfica',inf.graficas],['Discos',inf.discos],['Disco del sistema',inf.disco_c],['Sistema',inf.sistema],['Batería',inf.bateria],['BIOS',inf.bios]].filter(x=>x[1]);
+ let box=ov.querySelector('.lapInfo');if(!box){box=document.createElement('div');box.className='lapInfo';ov.querySelector('.telRow').after(box)}
+ box.innerHTML='<b>🧾 Datos del equipo</b>'+E.map(([k,v])=>`<div class="row2"><span class="muted">${esc(k)}</span><span>${esc(v)}</span></div>`).join('');
+ const f=document.querySelector('#repForm')?.elements,pon=(n,v)=>{const el=f?.[n];if(el&&v&&!String(el.value||'').trim()){el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}))}};
+ pon('marca',inf.fabricante);pon('modelo',inf.modelo);pon('imei_serie',inf.serie&&!/sudo|default|to be filled/i.test(inf.serie)?inf.serie:'');pon('detail_capacidad',inf.discos);if(inf.bateria_salud)pon('detail_bateria',inf.bateria_salud+'%');
+ const ob=ov.querySelector('.pmObs');if(ob){const n='Equipo: '+[inf.fabricante,inf.modelo].filter(Boolean).join(' ')+' · '+[inf.procesador,'RAM '+inf.ram,inf.graficas,inf.discos,inf.bateria?'Batería '+inf.bateria:''].filter(Boolean).join(' · ');ob.value=ob.value.split('\n').filter(l=>l&&!l.startsWith('Equipo:')).concat(n).join('\n')}
+ toast('🧾 Llegaron los datos completos del equipo')}
 
 // IMPORTANTE: debe ir al FINAL del archivo, después de todos los wrappers de initTabs
 // (precio, proyectos, impresiones 3D), para que todas las pestañas aparezcan al abrir.

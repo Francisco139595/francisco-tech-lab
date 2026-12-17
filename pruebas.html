@@ -42,11 +42,12 @@ video{width:100%;max-height:52vh;border-radius:12px;background:#000;object-fit:c
 .row2 .bt{display:flex;gap:6px}.row2 button{padding:9px 12px}
 .toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:#000c;padding:9px 14px;border-radius:99px;font-size:13px;z-index:99;opacity:0;transition:opacity .3s}.toast.show{opacity:1}
 .hidden{display:none!important}
+.cmdBox code{display:block;background:#05070c;padding:10px;border-radius:8px;font-size:13px;word-break:break-all;margin:6px 0;user-select:all}.cmdBox p{margin:6px 0}
 .graf{width:100%;height:140px;background:#05070c;border-radius:10px;display:block;margin:8px 0}.monLab{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:#000c;color:#fff;padding:8px 14px;border-radius:10px;font-size:14px;transition:opacity .6s;pointer-events:none}
 .kb{display:flex;flex-direction:column;gap:5px;background:#05070c;padding:10px;border-radius:12px;overflow-x:auto}.kbf{display:flex;gap:5px}
 .kb span{flex:1;min-width:34px;padding:10px 4px;border-radius:7px;background:#26324a;text-align:center;font-size:12px;font-weight:600;transition:transform .05s}.kb span.w{flex:1.6}.kb span.sp{flex:6}
 .kb span.on{background:var(--ok)}.kb span.down{transform:scale(.9);background:#4ade80;color:#000}
-.tpArea{height:42vh;border:2px dashed #475569;border-radius:14px;display:flex;align-items:center;justify-content:center;color:var(--muted);user-select:none;touch-action:none}
+.tpArea{height:42vh;min-height:220px;flex-shrink:0;border:2px dashed #475569;border-radius:14px;display:flex;align-items:center;justify-content:center;color:var(--muted);user-select:none;touch-action:none}
 .perdida{position:fixed;top:0;left:0;right:0;z-index:200;background:#b91c1c;color:#fff;padding:12px 14px;font-weight:600;font-size:14px}
 .inicio{position:fixed;inset:0;z-index:150;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
 .inicio button{font-size:20px;padding:18px 30px}
@@ -65,7 +66,7 @@ video{width:100%;max-height:52vh;border-radius:12px;background:#000;object-fit:c
 <div class="top"><div><h1>🧪 Diagnóstico del equipo</h1><span id="fase" class="fase">Prueba</span></div><div id="sync" class="muted">Conectando…</div></div>
 <div class="bar"><i id="barra" style="width:0"></i></div><div id="cuenta" class="muted"></div>
 <div id="grid" class="grid"></div>
-<div class="actions"><button id="todo" class="grow">▶ Probar todo seguido</button><button id="fin" class="primary grow">✔ Terminar</button></div>
+<div class="actions"><button id="autoT" class="grow hidden">⚡ Automáticas (~3 min)</button><button id="todo" class="grow">▶ Probar todo seguido</button><button id="fin" class="primary grow">✔ Terminar</button></div>
 <div id="toast" class="toast"></div>
 <script src="config.js"></script>
 <script>
@@ -172,9 +173,9 @@ function teclado(){full();navigator.keyboard?.lock?.().catch(()=>{});const v=ven
 function touchpad(){const pc=tipo==='pc',n=pc?'Mouse':'Touchpad';const v=ventana('touchpad',n,`<p>Usa el ${pc?'mouse':'touchpad'} dentro del recuadro. Cada acción se marca sola.</p><div id="tpArea" class="tpArea">Mueve aquí</div><div class="keys" id="tpList"></div>`);
  const L=[['mover','Mover el puntero por todo el recuadro'],['izq','Clic izquierdo'],['der','Clic derecho'],['doble','Doble clic'],['arriba','Desplazar hacia arriba'+(pc?' (rueda)':' (dos dedos)')],['abajo','Desplazar hacia abajo'+(pc?' (rueda)':' (dos dedos)')],['arrastrar','Mantener presionado y arrastrar']],h={},zonas=new Set();
  const pinta=()=>{v.querySelector('#tpList').innerHTML=L.map(([k,t])=>`<div class="key ${h[k]?'on':''}"><span>${t}</span><span>${h[k]?'✅':'⏳'}</span></div>`).join('');if(L.every(([k])=>h[k])&&!R.touchpad){R.touchpad={estado:'ok',nota:'Todas las acciones detectadas'};enviar();toast('✅ '+n+' funcionando')}};pinta();
- const a=v.querySelector('#tpArea');let abajoBtn=false,movs=0;
- a.onpointermove=e=>{const r=a.getBoundingClientRect();zonas.add(Math.floor((e.clientX-r.left)/r.width*4)+'-'+Math.floor((e.clientY-r.top)/r.height*3));if(zonas.size>=8)h.mover=1;if(abajoBtn&&++movs>8)h.arrastrar=1;a.textContent=`Zonas recorridas: ${Math.min(zonas.size,12)}/12`;pinta()};
- a.onpointerdown=e=>{abajoBtn=e.button===0;movs=0;if(e.button===0)h.izq=1;if(e.button===2)h.der=1;pinta()};a.onpointerup=()=>abajoBtn=false;
+ const a=v.querySelector('#tpArea');let abajoBtn=false,x0=0,y0=0;
+ a.onpointermove=e=>{const r=a.getBoundingClientRect();zonas.add(Math.floor((e.clientX-r.left)/r.width*4)+'-'+Math.floor((e.clientY-r.top)/r.height*3));if(zonas.size>=8)h.mover=1;if((abajoBtn||e.buttons&1)&&Math.hypot(e.clientX-x0,e.clientY-y0)>40)h.arrastrar=1;a.textContent=`Zonas recorridas: ${Math.min(zonas.size,12)}/12`;pinta()};
+ a.onpointerdown=e=>{abajoBtn=e.button===0;x0=e.clientX;y0=e.clientY;if(e.button===0)h.izq=1;if(e.button===2)h.der=1;pinta()};a.onpointerup=()=>abajoBtn=false;
  a.oncontextmenu=e=>{e.preventDefault();h.der=1;pinta()};a.ondblclick=()=>{h.doble=1;pinta()};
  a.onwheel=e=>{e.preventDefault();if(e.deltaY<0)h.arriba=1;if(e.deltaY>0)h.abajo=1;pinta()}}
 function internet(){const v=ventana('wifi','Wi-Fi / internet','<div class="anim" id="iAn"><div class="ring"></div><div class="ring r2"></div><span>📡</span></div><p id="iSt" class="big" style="text-align:center">Probando…</p><div class="card" id="iDat"></div><button id="iRe" class="primary">↻ Probar otra vez</button>');
@@ -196,7 +197,7 @@ async function cargaLap(){const v=ventana('carga','Carga','<div class="anim" id=
 // --- Estrés y diagnóstico para laptop / PC ---
 const COMPUTADORA=()=>['laptop','pc'].includes(tipo);
 const durHtml=(def=1)=>`<div class="row" id="dur">${[1,3,5].map(m=>`<button type="button" data-m="${m}" class="${m===def?'primary':''}">${m} min</button>`).join('')}</div>`;
-function durElegir(v){let m=1;v.querySelectorAll('#dur [data-m]').forEach(b=>b.onclick=()=>{m=+b.dataset.m;v.querySelectorAll('#dur [data-m]').forEach(x=>x.className=x===b?'primary':'')});return()=>m}
+function durElegir(v){let m=+(v.querySelector('#dur .primary')?.dataset.m||1);v.querySelectorAll('#dur [data-m]').forEach(b=>b.onclick=()=>{m=+b.dataset.m;v.querySelectorAll('#dur [data-m]').forEach(x=>x.className=x===b?'primary':'')});return()=>m}
 function grafica(cv,arr,color='#22c55e'){const c=cv.getContext('2d'),w=cv.width=cv.clientWidth*devicePixelRatio,h=cv.height=cv.clientHeight*devicePixelRatio;c.clearRect(0,0,w,h);if(arr.length<2)return;const mx=Math.max(...arr)*1.1||1;
  c.strokeStyle='#334155';c.lineWidth=1;for(let i=1;i<4;i++){c.beginPath();c.moveTo(0,h*i/4);c.lineTo(w,h*i/4);c.stroke()}
  c.strokeStyle=color;c.lineWidth=2*devicePixelRatio;c.beginPath();arr.forEach((y,i)=>{const X=i/(arr.length-1)*w,Y=h-y/mx*h;i?c.lineTo(X,Y):c.moveTo(X,Y)});c.stroke()}
@@ -205,7 +206,11 @@ const filas=L=>L.filter(x=>x[1]!=null&&x[1]!=='').map(([k,x])=>`<div class="row2
 function gpuNombre(){try{const g=document.createElement('canvas').getContext('webgl');const e=g.getExtension('WEBGL_debug_renderer_info');return (e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):g.getParameter(g.RENDERER)).replace(/^ANGLE \((.*)\)$/,'$1').replace(/, (D3D11|OpenGL|Vulkan).*$/,'')}catch{return''}}
 function medirHz(){return new Promise(res=>{setTimeout(()=>res(null),1600);let n=0,t0=0;const f=t=>{if(!t0)t0=t;n++;if(t-t0<1000)requestAnimationFrame(f);else res(Math.round(n*1000/(t-t0)))};requestAnimationFrame(f)})}
 
-async function equipo(){const v=ventana('equipo','Información del equipo','<div class="card" id="eqDat"><span class="muted">Leyendo…</span></div><p class="muted">El navegador redondea la RAM (máximo "8 GB o más"). Para el modelo exacto del procesador y el disco revisa la configuración del sistema.</p>');
+function comandoDatos(){if(!NUBE)return'<p class="muted">Abre la prueba con el código de la orden para poder sacar todos los datos (modelo, serie, procesador, disco, salud de batería).</p>';const B=location.origin.includes('github.io')?location.href.replace(/[^/]*$/,''):'https://francisco139595.github.io/francisco-tech-lab/',b=B.replace(/^https:\/\//,''),cod=NUBE.slice(0,4)+'-'+NUBE.slice(4);
+ const win=`$c='${cod}'; irm ${b}w.txt | iex`,lin=`curl -s ${b}l.txt | python3 - ${cod}`,linux=/Linux/.test(navigator.userAgent)&&!/Android/.test(navigator.userAgent);
+ return`<div class="card cmdBox"><b>📋 Sacar TODOS los datos de una vez</b><p class="muted">Modelo, número de serie, procesador exacto, RAM por módulo, discos y su salud, tarjeta gráfica, Windows y salud de la batería. Llegan solos a la orden.</p>${linux?'':`<p>1. Copia este comando · 2. Clic derecho en Inicio → <b>Terminal</b> (o PowerShell) · 3. Pégalo y presiona Enter</p><code>${esc(win)}</code><button type="button" data-cmd="${esc(win)}">📋 Copiar comando de Windows</button>`}${linux?`<p>Abre una terminal, pega esto y presiona Enter:</p><code>${esc(lin)}</code><button type="button" data-cmd="${esc(lin)}">📋 Copiar comando de Linux</button>`:''}</div>`}
+async function equipo(){const v=ventana('equipo','Información del equipo','<div class="card" id="eqDat"><span class="muted">Leyendo…</span></div>'+comandoDatos()+'<p class="muted">Sin el comando, el navegador solo da datos aproximados (la RAM la redondea a "8 GB o más").</p>');
+ v.querySelectorAll('[data-cmd]').forEach(b=>b.onclick=()=>{navigator.clipboard.writeText(b.dataset.cmd).then(()=>toast('Comando copiado')).catch(()=>{})});
  let ua={};try{ua=await navigator.userAgentData?.getHighEntropyValues(['platformVersion','architecture','bitness','model'])||{}}catch{}
  const hz=await medirHz(),dm=navigator.deviceMemory,so=ua.platform||navigator.platform||'';
  const ver=so==='Windows'&&ua.platformVersion?(parseInt(ua.platformVersion)>=13?' 11':' 10'):'';
@@ -258,19 +263,20 @@ function gpu(){const v=ventana('gpu','Estrés de tarjeta gráfica',`<p>Dibuja un
 
 function ram(){const dm=navigator.deviceMemory||4;const v=ventana('ram','Memoria RAM',`<p>Escribe patrones en la memoria y verifica que se lean igual. Un solo error indica una <b>RAM dañada</b>.</p><p class="muted">Cuánta memoria probar (el navegador no deja usar toda):</p><div class="row" id="dur">${[512,1024,2048].map(m=>`<button type="button" data-m="${m}" class="${m===1024?'primary':''}">${m>=1024?m/1024+' GB':m+' MB'}</button>`).join('')}</div><button id="go" class="primary">▶ Iniciar</button><div class="hidden" id="run"><p class="big" id="st"></p><div class="bat"><i id="bar" style="width:0"></i><b id="pct"></b></div><div class="card" id="dat"></div></div><p class="muted">Es una prueba parcial. Para revisar toda la RAM usa el "Diagnóstico de memoria de Windows" (mdsched) o MemTest86 desde USB.</p>`);
  const mb=durElegir(v);let w=null;limpiar=()=>w?.terminate();
- v.querySelector('#go').onclick=()=>{const obj=mb()>dm*1024*0.6?Math.max(512,Math.floor(dm*1024*0.6/64)*64):mb(),PASES=3;v.querySelector('#go').classList.add('hidden');v.querySelector('#dur').classList.add('hidden');v.querySelector('#run').classList.remove('hidden');
-  const src=`onmessage=e=>{const[mb,P]=e.data,B=[];let got=0;try{while(got<mb){B.push(new Uint32Array(16777216));got+=64;postMessage({f:'r',got})}}catch(_){}
+ let intento=0;const PASES=3;const correr=objMb=>{v.querySelector('#go').classList.add('hidden');v.querySelector('#dur').classList.add('hidden');v.querySelector('#run').classList.remove('hidden');
+  const src=`onmessage=e=>{const[mb,P]=e.data,B=[];let got=0;while(got<mb){try{B.push(new Uint32Array(4194304));got+=16;if(got%64===0)postMessage({f:'r',got})}catch(_){break}}
    let err=0,bytes=0;const t0=performance.now();for(let p=0;p<P;p++){const s=Math.imul(p+1,0x9E3779B1),inv=p%2?0xFFFFFFFF:0;
     for(let b=0;b<B.length;b++){const a=B[b],k=s^b;for(let i=0;i<a.length;i++)a[i]=(Math.imul(i,0x85EBCA6B)^k^inv);postMessage({f:'w',p,b,n:B.length})}
     for(let b=0;b<B.length;b++){const a=B[b],k=s^b;for(let i=0;i<a.length;i++)if(a[i]!==((Math.imul(i,0x85EBCA6B)^k^inv)>>>0))err++;bytes+=a.length*8;postMessage({f:'v',p,b,n:B.length,err})}}
    postMessage({f:'fin',got,err,mbs:Math.round(bytes/1048576/((performance.now()-t0)/1000))})}`;
-  w=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));const st=v.querySelector('#st');w.onerror=()=>{st.textContent='⚠️ El navegador no dejó reservar esa memoria. Prueba con menos.'};
+  w=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));const st=v.querySelector('#st');const obj=objMb;w.onerror=()=>{st.textContent='⚠️ El navegador no dejó reservar esa memoria. Prueba con menos.'};
   w.onmessage=e=>{const m=e.data;if(m.f==='r'){st.textContent=`Reservando memoria… ${m.got} MB`;return}
    if(m.f!=='fin'){const tot=PASES*m.n*2,hechos=m.p*m.n*2+(m.f==='w'?m.b+1:m.n+m.b+1),pc=Math.round(hechos/tot*100);v.querySelector('#bar').style.width=pc+'%';v.querySelector('#pct').textContent=pc+'%';st.textContent=`Pasada ${m.p+1} de ${PASES}: ${m.f==='w'?'escribiendo':'verificando'}…`;if(m.err!=null)v.querySelector('#dat').innerHTML=filas([['Errores',m.err]]);return}
    w.terminate();w=null;const nota=`RAM: ${m.got} MB probados, ${PASES} pasadas, ${m.err} errores (${m.mbs} MB/s)`;v.querySelector('#dat').innerHTML=filas([['Memoria probada',m.got+' MB'],['Pasadas',PASES],['Errores',m.err],['Velocidad',m.mbs+' MB/s']]);
-   if(m.got<128){st.textContent='⚠️ El navegador no dejó reservar memoria suficiente';return}
+   if(m.got<128){if(intento++<2){st.textContent='Liberando memoria y reintentando…';setTimeout(()=>v.isConnected&&correr(512),2500);return}st.textContent='⚠️ El navegador no dejó reservar memoria: cierra otras pestañas y vuelve a intentar';return}
    st.textContent=m.err?`❌ ${m.err} errores: la RAM está fallando`:'✅ Sin errores en la memoria probada';R.ram={estado:m.err?'bad':'ok',nota};enviar()};
-  w.postMessage([obj,PASES])}}
+  w.postMessage([obj,PASES])};
+ v.querySelector('#go').onclick=()=>correr(mb()>dm*1024*0.6?Math.max(512,Math.floor(dm*1024*0.6/64)*64):mb())}
 function usb(){ventana('usb','Puertos USB','<p>Conecta una memoria USB o un mouse en <b>cada puerto</b>, uno por uno, y revisa que la computadora lo reconozca (aparece la memoria o se mueve el mouse).</p><p class="muted">Revisa también el puerto USB-C, HDMI y el lector de tarjetas si los tiene.</p>')}
 let AC=null;function ctx(){AC=AC||new(window.AudioContext||window.webkitAudioContext)();AC.resume();return AC}
 function tono(f=440,d=1,pan=0){const c=ctx(),o=c.createOscillator(),g=c.createGain(),p=c.createStereoPanner?c.createStereoPanner():null;o.frequency.value=f;g.gain.value=.2;if(p){p.pan.value=pan;o.connect(g).connect(p).connect(c.destination)}else o.connect(g).connect(c.destination);o.start();o.stop(c.currentTime+d)}
@@ -357,6 +363,15 @@ function automatica(id,titulo){const icono={sim:'📶',wifi:'📡',bluetooth:'�
  v.querySelectorAll('[data-e]').forEach(b=>b.onclick=async()=>{v.querySelector('.foot').style.visibility='hidden';await capturar(id);marcar(id,b.dataset.e)});
  limpiar=()=>clearInterval(t)}
 // Botones inferiores
+// Corre seguidas las pruebas que no necesitan a nadie (laptop/PC)
+const espera=ms=>new Promise(r=>setTimeout(r,ms));let autoCorriendo=false;
+async function autoTodo(){if(autoCorriendo)return;autoCorriendo=true;full();const L=[['equipo',4],['wifi',8],['bateria',4],['ram',90],['cpu',75],['gpu',75]].filter(([id])=>lista().some(t=>t[0]===id));
+ try{for(const [id,max] of L){const antes=JSON.stringify(R[id]||null);abrir(id);await espera(700);document.querySelector('.full #dur [data-m="1"]')?.click();document.querySelector('.full #go')?.click();toast(`⚡ ${lista().find(t=>t[0]===id)[2]}…`);
+  const t0=Date.now();while(Date.now()-t0<max*1000&&JSON.stringify(R[id]||null)===antes)await espera(500);
+  if(id==='bateria'&&!R.bateria&&navigator.getBattery){const b=await navigator.getBattery();R.bateria={estado:'ok',nota:`Batería ${Math.round(b.level*100)}%${b.charging?' cargando':''}`};enviar()}
+  await espera(id==='gpu'?2500:1200);cerrar(false)}}finally{autoCorriendo=false}
+ const hechos=L.filter(([id])=>R[id]).length,malos=L.filter(([id])=>R[id]?.estado==='bad').length;pintar();toast(malos?`⚠️ Terminaron las automáticas: ${malos} con falla`:`✅ Terminaron las automáticas (${hechos})`)}
+if(COMPUTADORA()){$('#autoT').classList.remove('hidden');$('#autoT').onclick=autoTodo}
 $('#todo').onclick=()=>{cola=lista().filter(([id,,,au])=>!au&&!estado(id)).map(t=>t[0]);if(!cola.length){cola=null;return toast('Ya revisaste todas')}abrir(cola.shift())};
 $('#fin').onclick=async()=>{const falta=lista().filter(([id])=>!estado(id)).length;if(falta&&!confirm(`Faltan ${falta} pruebas. ¿Terminar de todos modos?`))return;await enviar(true);
  document.body.innerHTML=`<div style="padding:40px 20px;text-align:center"><div style="font-size:60px">✅</div><h1>Pruebas enviadas a la orden</h1><p class="muted">Ya puedes revisar y guardar los resultados en la PC.</p></div>`};

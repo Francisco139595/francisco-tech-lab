@@ -1,0 +1,63 @@
+# Francisco Tech Lab - lee los datos de esta computadora y los manda a la orden.
+# Uso (PowerShell):  irm francisco139595.github.io/francisco-tech-lab/w.txt | iex
+$ErrorActionPreference = 'SilentlyContinue'
+$ProgressPreference = 'SilentlyContinue'
+if (-not $c) { $c = Read-Host 'Codigo de la orden (XXXX-XXXX)' }
+$c = ($c -replace '[^A-Za-z0-9]', '').ToUpper() -replace 'O', '0'
+$base = 'https://francisco139595.github.io/francisco-tech-lab/'
+$cfg = (Invoke-WebRequest -UseBasicParsing ($base + 'config.js')).Content
+$url = [regex]::Match($cfg, "supabaseUrl\s*:\s*['""]([^'""]+)").Groups[1].Value.TrimEnd('/')
+$key = [regex]::Match($cfg, "supabasePublishableKey\s*:\s*['""]([^'""]+)").Groups[1].Value
+$h = @{ apikey = $key; 'x-prueba-token' = $c }
+$row = @(Invoke-RestMethod -Headers $h ($url + "/rest/v1/pruebas?token=eq.$c&select=dispositivo"))[0]
+if (-not $row) { Write-Host 'Codigo no valido o caducado. Genera otro desde la orden.' -ForegroundColor Red; return }
+Write-Host 'Leyendo datos del equipo...' -ForegroundColor Cyan
+
+$cs = Get-CimInstance Win32_ComputerSystem
+$csp = Get-CimInstance Win32_ComputerSystemProduct
+$bios = Get-CimInstance Win32_BIOS
+$os = Get-CimInstance Win32_OperatingSystem
+$cpu = @(Get-CimInstance Win32_Processor)[0]
+$mem = @(Get-CimInstance Win32_PhysicalMemory)
+$gpu = @(Get-CimInstance Win32_VideoController)
+$disk = @(Get-PhysicalDisk)
+$salud = @{ Healthy = 'buena'; Warning = 'ADVERTENCIA'; Unhealthy = 'MALA' }
+$tipo = @{ SSD = 'SSD'; HDD = 'HDD'; Unspecified = '' }
+$C = Get-PSDrive C
+
+$info = [ordered]@{
+  fabricante = "$($cs.Manufacturer)".Trim()
+  modelo     = ("$($cs.Model)".Trim() + $(if ($csp.Version -and $csp.Version -notmatch 'default|none|^\s*$') { " ($($csp.Version.Trim()))" } else { '' }))
+  serie      = "$($bios.SerialNumber)".Trim()
+  procesador = ("$($cpu.Name)".Trim() -replace '\s+', ' ')
+  nucleos    = "$($cpu.NumberOfCores) nucleos / $($cpu.NumberOfLogicalProcessors) hilos"
+  ram        = "$(if ($mem.Count) { [math]::Round(($mem | Measure-Object Capacity -Sum).Sum / 1GB) } else { [math]::Round($cs.TotalPhysicalMemory / 1GB) }) GB"
+  ram_modulos = ($mem | ForEach-Object { ("$([math]::Round($_.Capacity / 1GB)) GB $($_.ConfiguredClockSpeed) MHz $($_.Manufacturer)").Trim() }) -join ' + '
+  graficas   = ($gpu | ForEach-Object { $_.Name }) -join ' + '
+  discos     = ($disk | ForEach-Object { ("$($_.FriendlyName) $([math]::Round($_.Size / 1GB)) GB $($tipo["$($_.MediaType)"]) salud $($salud["$($_.HealthStatus)"])") -replace '\s+', ' ' }) -join ' + '
+  disco_c    = "$([math]::Round(($C.Used + $C.Free) / 1GB)) GB, libres $([math]::Round($C.Free / 1GB)) GB"
+  sistema    = "$($os.Caption) $($os.Version)".Trim()
+  bios       = "$($bios.SMBIOSBIOSVersion)".Trim()
+}
+$bat = Get-CimInstance Win32_Battery
+if ($bat) {
+  $full = @(Get-CimInstance -Namespace root\wmi BatteryFullChargedCapacity)[0].FullChargedCapacity
+  $des = @(Get-CimInstance -Namespace root\wmi BatteryStaticData)[0].DesignedCapacity
+  $cyc = @(Get-CimInstance -Namespace root\wmi BatteryCycleCount)[0].CycleCount
+  $b = "carga $($bat.EstimatedChargeRemaining)%"
+  if ($full -and $des) { $b = "salud $([math]::Round($full * 100 / $des))% ($full de $des mWh), " + $b; $info.bateria_salud = [math]::Round($full * 100 / $des) }
+  if ($cyc) { $b += ", $cyc ciclos" }
+  $info.bateria = $b
+}
+$info.leido = (Get-Date).ToString('s')
+
+$d = $row.dispositivo
+if (-not $d) { $d = [pscustomobject]@{} }
+$d | Add-Member -NotePropertyName info -NotePropertyValue $info -Force
+$json = @{ dispositivo = $d } | ConvertTo-Json -Depth 6 -Compress
+$h['Content-Type'] = 'application/json; charset=utf-8'; $h['Prefer'] = 'return=minimal'
+try {
+  Invoke-RestMethod -Method Patch -Headers $h -Body ([Text.Encoding]::UTF8.GetBytes($json)) ($url + "/rest/v1/pruebas?token=eq.$c") | Out-Null
+  Write-Host ''; $info.GetEnumerator() | Where-Object { $_.Key -ne 'leido' } | ForEach-Object { '{0,-12} {1}' -f $_.Key, $_.Value }
+  Write-Host ''; Write-Host 'Listo: los datos ya llegaron a la orden.' -ForegroundColor Green
+} catch { Write-Host "No se pudieron enviar los datos: $($_.Exception.Message)" -ForegroundColor Red }
