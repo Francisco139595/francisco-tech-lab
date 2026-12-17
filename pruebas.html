@@ -42,6 +42,9 @@ video{width:100%;max-height:52vh;border-radius:12px;background:#000;object-fit:c
 .row2 .bt{display:flex;gap:6px}.row2 button{padding:9px 12px}
 .toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:#000c;padding:9px 14px;border-radius:99px;font-size:13px;z-index:99;opacity:0;transition:opacity .3s}.toast.show{opacity:1}
 .hidden{display:none!important}
+.perdida{position:fixed;top:0;left:0;right:0;z-index:200;background:#b91c1c;color:#fff;padding:12px 14px;font-weight:600;font-size:14px}
+.inicio{position:fixed;inset:0;z-index:150;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
+.inicio button{font-size:20px;padding:18px 30px}
 .anim{position:relative;width:150px;height:150px;margin:10px auto;display:flex;align-items:center;justify-content:center;font-size:56px}
 .anim .ring{position:absolute;inset:0;border-radius:50%;border:3px solid #7c3aed;animation:pulso 2s infinite ease-out}.anim .r2{animation-delay:1s}
 .anim.ok .ring{border-color:var(--ok)}.anim.bad .ring{border-color:var(--bad)}.anim.na .ring,.anim.np .ring{border-color:var(--na);animation:none;opacity:.4}
@@ -73,7 +76,7 @@ const TODAS=[
  ['sensores','🧭','Sensores'],['gps','📍','GPS'],['sim','📶','SIM / señal',1],
  ['wifi','📡','Wi-Fi',1],['bluetooth','🅱️','Bluetooth',1],['carga','🔌','Carga',1]];
 function lista(){return TODAS.filter(t=>!(tipo==='tablet'&&['llamada','huella'].includes(t[0])))}
-async function capturar(nombre){if(!SID)return false;try{const r=await fetch('/api/prueba/'+SID+'/captura',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nombre})});if(!r.ok)throw 0;toast('📸 Captura guardada como evidencia');return true}catch{toast('No se pudo tomar la captura');return false}}
+async function capturar(nombre){if(!SID)return false;try{const r=await fetch('/api/prueba/'+SID+'/captura',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nombre})});if(r.status===404){sesionPerdida();return false}if(!r.ok)throw 0;toast('📸 Captura guardada como evidencia');return true}catch{toast('No se pudo tomar la captura');return false}}
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2200)}
 function estado(id){if(R[id])return R[id].estado;if(id==='botones'&&todosBotones())return'ok';const a=auto[id];return a&&a.estado!=='na'?a.estado:(a?'na':'')}
 function todosBotones(){return['volumen_subir','volumen_bajar','encendido'].every(k=>botones[k])}
@@ -82,9 +85,9 @@ function pintar(){const L=lista();$('#grid').innerHTML=L.map(([id,ic,n,au])=>{co
  $('#grid').querySelectorAll('.tile').forEach(b=>b.onclick=()=>abrir(b.dataset.id))}
 function marcar(id,e,nota=''){R[id]={estado:e,nota};enviar();cerrar()}
 async function enviar(terminada=false){if(!SID){$('#sync').textContent='Sin conexión con la orden';return}if(enviando){pendiente=true;return}enviando=true;
- try{const r=await fetch('/api/prueba/'+SID,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({resultados:R,terminada})});if(!r.ok)throw 0;$('#sync').textContent='✓ Enviado a la PC'}catch{$('#sync').textContent='⚠ Sin conexión, reintentando…';setTimeout(()=>enviar(terminada),2000)}
+ try{const r=await fetch('/api/prueba/'+SID,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({resultados:R,terminada})});if(r.status===404){sesionPerdida();enviando=false;return}if(!r.ok)throw 0;$('#sync').textContent='✓ Enviado a la PC'}catch{$('#sync').textContent='⚠ Sin conexión, reintentando…';setTimeout(()=>enviar(terminada),2000)}
  enviando=false;if(pendiente){pendiente=false;enviar(terminada)}}
-async function leer(){if(!SID)return;try{const r=await fetch('/api/prueba/'+SID);if(!r.ok)throw 0;const d=await r.json();
+async function leer(){if(!SID||perdida)return;try{const r=await fetch('/api/prueba/'+SID);if(r.status===404)return sesionPerdida();if(!r.ok)throw 0;const d=await r.json();
  const nuevoBoton=Object.keys(d.botones||{}).some(k=>!botones[k]);tipo=d.tipo||tipo;fase=d.fase||fase;auto=d.auto||{};botones=d.botones||{};
  $('#fase').textContent=fase==='entrega'?'Prueba de entrega (después)':'Prueba de ingreso (antes)';if($('#sync').textContent==='Conectando…')$('#sync').textContent='✓ Conectado a la PC';
  if(nuevoBoton&&window._pintaBotones)window._pintaBotones();if(!document.querySelector('.full'))pintar()}catch{$('#sync').textContent='⚠ Sin conexión con la PC'}}
@@ -92,46 +95,60 @@ async function leer(){if(!SID)return;try{const r=await fetch('/api/prueba/'+SID)
 function ventana(id,titulo,html,opts={}){cerrar(false);const v=document.createElement('div');v.className='full';
  v.innerHTML=`<div class="head"><b>${esc(titulo)}</b><button data-x>✕</button></div><div class="body">${html}</div><div class="foot">${opts.sinBotones?'':`<button class="badb" data-e="bad">✗ Falla</button><button data-e="na">No aplica</button><button class="okb" data-e="ok">✓ Funciona</button>`}</div>`;
  document.body.appendChild(v);v.querySelector('[data-x]').onclick=()=>cerrar();v.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>marcar(id,b.dataset.e));return v}
-function cerrar(seguir=true){try{limpiar()}catch{}limpiar=()=>{};document.querySelectorAll('.full,.color,.tgrid,.tdiag,.tgrid-exit,.multi').forEach(e=>e.remove());if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>{});
+function cerrar(seguir=true){try{limpiar()}catch{}limpiar=()=>{};document.querySelectorAll('.full,.color,.tgrid,.tdiag,.tgrid-exit,.multi').forEach(e=>e.remove());
  window._pintaBotones=null;pintar();if(seguir&&cola&&cola.length){const n=cola.shift();setTimeout(()=>abrir(n),250)}else if(seguir&&cola){cola=null;toast('Terminaste las pruebas manuales')}}
-function full(){document.documentElement.requestFullscreen?.().catch(()=>{})}
+function full(){if(!document.fullscreenElement)document.documentElement.requestFullscreen?.({navigationUI:'hide'}).catch(()=>{});if(!window._wl&&navigator.wakeLock)navigator.wakeLock.request('screen').then(w=>{window._wl=w;w.onrelease=()=>window._wl=null}).catch(()=>{})}
+let perdida=false;function sesionPerdida(){if(perdida)return;perdida=true;const b=document.createElement('div');b.className='perdida';b.innerHTML='⚠ Se perdió la conexión con la orden (se reinició el programa en la PC). Vuelve a abrir la prueba desde la orden para guardar resultados y capturas.';document.body.appendChild(b)}
 function abrir(id){const t=TODAS.find(x=>x[0]===id);if(!t)return;
  const P={pantalla,tactil,lineas,multitactil,bocina,microfono,camara_trasera:()=>camara('environment','camara_trasera','Cámara trasera'),camara_frontal:()=>camara('user','camara_frontal','Cámara frontal'),flash,vibracion,botonesT:null,botones:botonesP,llamada,huella,sensores,gps};
  if(P[id])return P[id]();automatica(id,t[2])}
 // --- Pruebas ---
 function pantalla(){full();const C=[['#ff0000','Rojo'],['#00ff00','Verde'],['#0000ff','Azul'],['#ffffff','Blanco'],['#000000','Negro'],['#808080','Gris']];let i=0;const d=document.createElement('div');d.className='color';
  const pinta=()=>{d.style.background=C[i][0];d.style.color=i===3?'#000':'#fff';d.textContent=`${C[i][1]} · busca pixeles muertos o manchas · toca para seguir (${i+1}/6)`};pinta();document.body.appendChild(d);
- d.onclick=()=>{i++;if(i<C.length)return pinta();d.remove();if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>{});ventana('pantalla','Pantalla','<p class="big">¿Se vio bien la imagen en todos los colores?</p><p class="muted">Sin pixeles muertos, manchas, líneas ni zonas oscuras.</p>')}}
+ d.onclick=()=>{i++;if(i<C.length)return pinta();d.remove();ventana('pantalla','Pantalla','<p class="big">¿Se vio bien la imagen en todos los colores?</p><p class="muted">Sin pixeles muertos, manchas, líneas ni zonas oscuras.</p>')}}
 function tactil(){full();const hz=innerWidth>innerHeight,W=hz?14:8,H=hz?8:14,g=document.createElement('div');g.className='tgrid';g.style.gridTemplateColumns=`repeat(${W},1fr)`;g.style.gridTemplateRows=`repeat(${H},1fr)`;
  const cv=document.createElement('canvas');cv.className='tdiag';const ex=document.createElement('div');ex.className='tgrid-exit';ex.textContent='Pinta todos los cuadros · deja el dedo quieto 3 s para salir';
  for(let k=0;k<W*H;k++)g.appendChild(document.createElement('span'));document.body.append(g,cv,ex);let hits=0,total=W*H,quieto=null;
  const r=()=>{cv.width=innerWidth;cv.height=innerHeight;const c=cv.getContext('2d');c.strokeStyle='#ffffff55';c.lineWidth=2;c.setLineDash([8,8]);c.beginPath();c.moveTo(0,0);c.lineTo(cv.width,cv.height);c.moveTo(cv.width,0);c.lineTo(0,cv.height);c.stroke()};r();
  const toca=(x,y)=>{const el=document.elementFromPoint(x,y);if(el&&el.parentElement===g&&!el.classList.contains('hit')){el.classList.add('hit');hits++;ex.textContent=Math.floor(hits/total*100)+'% · deja el dedo quieto 3 s para salir'}
   if(hits===total){terminar('ok','Cobertura táctil 100%')}};
- let terminando=false;const terminar=async(e,n)=>{if(terminando)return;terminando=true;clearTimeout(quieto);ex.style.display='none';await new Promise(r=>setTimeout(r,120));await capturar('tactil');g.remove();cv.remove();ex.remove();if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>{});
+ let terminando=false;const terminar=async(e,n)=>{if(terminando)return;terminando=true;clearTimeout(quieto);ex.style.display='none';await new Promise(r=>setTimeout(r,120));await capturar('tactil');g.remove();cv.remove();ex.remove();
   if(e==='ok'){R.tactil={estado:'ok',nota:n};enviar();toast('✅ Táctil al 100%');cerrar()}else ventana('tactil','Táctil',`<p class="big">Cubriste el ${Math.floor(hits/total*100)}% de la pantalla</p><p class="muted">Si hubo cuadros que no se pintaban aunque pasaras el dedo, el táctil tiene zonas muertas: marca Falla.</p>`)};
  const mov=e=>{e.preventDefault();clearTimeout(quieto);quieto=setTimeout(()=>terminar('rev'),3000);for(const p of(e.changedTouches?[...e.changedTouches]:[e]))toca(p.clientX,p.clientY)};
  g.addEventListener('touchstart',mov,{passive:false});g.addEventListener('touchmove',mov,{passive:false});g.addEventListener('touchend',()=>clearTimeout(quieto));g.addEventListener('pointermove',e=>{if(e.buttons&&e.pointerType==='mouse')mov(e)});
  limpiar=()=>clearTimeout(quieto)}
 function multitactil(){full();const b=document.createElement('div');b.className='multi';b.innerHTML='<b>Pon varios dedos a la vez · Máximo: 0</b>';document.body.appendChild(b);let max=0,fin=null,pico=null;
  const up=e=>{e.preventDefault();b.querySelectorAll('i').forEach(x=>x.remove());for(const t of e.touches){const i=document.createElement('i');i.style.left=t.clientX+'px';i.style.top=t.clientY+'px';b.appendChild(i)}if(e.touches.length>max&&e.touches.length>=2){clearTimeout(pico);pico=setTimeout(()=>capturar('multitactil'),450)}max=Math.max(max,e.touches.length);b.querySelector('b').textContent=`Dedos: ${e.touches.length} · Máximo: ${max}`;
-  clearTimeout(fin);if(!e.touches.length)fin=setTimeout(()=>{b.remove();if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>{});ventana('multitactil','Multitáctil',`<p class="big">Detectó hasta ${max} dedos a la vez</p><p class="muted">Lo normal es 5 o más. Si solo detecta 1, hay falla.</p>`)},1500)};
+  clearTimeout(fin);if(!e.touches.length)fin=setTimeout(()=>{b.remove();ventana('multitactil','Multitáctil',`<p class="big">Detectó hasta ${max} dedos a la vez</p><p class="muted">Lo normal es 5 o más. Si solo detecta 1, hay falla.</p>`)},1500)};
  ['touchstart','touchmove','touchend','touchcancel'].forEach(x=>b.addEventListener(x,up,{passive:false}));limpiar=()=>clearTimeout(fin)}
-function lineas(){full();const cv=document.createElement('canvas');cv.className='tgrid';cv.style.display='block';cv.width=innerWidth*(devicePixelRatio||1);cv.height=innerHeight*(devicePixelRatio||1);cv.style.width='100vw';cv.style.height='100vh';
- const c=cv.getContext('2d'),k=devicePixelRatio||1;c.scale(k,k);c.fillStyle='#000';c.fillRect(0,0,innerWidth,innerHeight);c.lineCap='round';c.lineJoin='round';c.lineWidth=7;c.strokeStyle='#22c55e';
- const bar=document.createElement('div');bar.style.cssText='position:fixed;z-index:62;top:10px;right:10px;display:flex;gap:8px';bar.innerHTML='<button id="lBorrar" style="background:#000b">↺ Borrar</button><button id="lListo" class="primary">✔ Listo</button>';
- const ayuda=document.createElement('div');ayuda.className='tgrid-exit';ayuda.textContent='Dibuja líneas por toda la pantalla: donde la línea se corte, el táctil no detecta';
- document.body.append(cv,bar,ayuda);const last={};
- const p=t=>[t.clientX,t.clientY];
- const down=e=>{e.preventDefault();ayuda.style.display='none';for(const t of e.changedTouches){last[t.identifier]=p(t);c.beginPath();c.arc(...p(t),3.5,0,7);c.fillStyle='#22c55e';c.fill()}};
- const move=e=>{e.preventDefault();for(const t of e.changedTouches){const a=last[t.identifier],b=p(t);if(a){c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke()}last[t.identifier]=b}};
+function lineas(){full();const W=innerWidth,H=innerHeight,k=devicePixelRatio||1,mk=()=>{const c=document.createElement('canvas');c.width=W*k;c.height=H*k;c.style.cssText='position:fixed;inset:0;width:100vw;height:100vh;z-index:60;touch-action:none';const x=c.getContext('2d');x.scale(k,k);return[c,x]};
+ const [fondo,f]=mk(),[cv,c]=mk();cv.style.zIndex=61;
+ // Fondo estilo Samsung: cuadrícula fina y líneas guía (marco, X, cruz y zigzag) para seguir con el dedo
+ f.fillStyle='#000';f.fillRect(0,0,W,H);f.strokeStyle='#1c2a3f';f.lineWidth=1;const paso=Math.round(Math.min(W,H)/12);
+ for(let x=0;x<=W;x+=paso){f.beginPath();f.moveTo(x+.5,0);f.lineTo(x+.5,H);f.stroke()}for(let y=0;y<=H;y+=paso){f.beginPath();f.moveTo(0,y+.5);f.lineTo(W,y+.5);f.stroke()}
+ f.strokeStyle='#3b4d6b';f.lineWidth=14;f.lineCap='round';f.lineJoin='round';const m=18;f.strokeRect(m,m,W-2*m,H-2*m);
+ f.beginPath();f.moveTo(m,m);f.lineTo(W-m,H-m);f.moveTo(W-m,m);f.lineTo(m,H-m);f.moveTo(W/2,m);f.lineTo(W/2,H-m);f.moveTo(m,H/2);f.lineTo(W-m,H/2);f.stroke();
+ f.lineWidth=10;f.strokeStyle='#2c3b55';const zz=(y0,y1,n)=>{f.beginPath();for(let i=0;i<=n;i++){const x=m+(W-2*m)*i/n,y=i%2?y1:y0;i?f.lineTo(x,y):f.moveTo(x,y)}f.stroke()};zz(H*.25,H*.08,6);zz(H*.92,H*.75,6);
+ const COL=['#22c55e','#38bdf8','#facc15','#f472b6','#a78bfa','#fb923c'];let trazo=0,cortes=0,largo=0;const last={};
+ const info=document.createElement('div');info.style.cssText='position:fixed;z-index:62;top:8px;left:8px;background:#000c;color:#fff;padding:6px 12px;border-radius:99px;font-size:13px;pointer-events:none';
+ const bar=document.createElement('div');bar.style.cssText='position:fixed;z-index:62;top:8px;right:8px;display:flex;gap:8px';bar.innerHTML='<button id="lBorrar" style="background:#000b">↺ Borrar</button><button id="lListo" class="primary">✔ Listo</button>';
+ const ayuda=document.createElement('div');ayuda.className='tgrid-exit';ayuda.textContent='Sigue las líneas guía con el dedo. Si la línea se corta o brinca, se marca en rojo ✕';
+ const pinfo=()=>info.textContent=`Trazos: ${trazo} · Cortes detectados: ${cortes}`;pinfo();
+ document.body.append(fondo,cv,info,bar,ayuda);
+ const marcaCorte=(x,y)=>{cortes++;c.save();c.strokeStyle='#ef4444';c.lineWidth=4;c.beginPath();c.arc(x,y,14,0,7);c.moveTo(x-8,y-8);c.lineTo(x+8,y+8);c.moveTo(x+8,y-8);c.lineTo(x-8,y+8);c.stroke();c.restore();if(navigator.vibrate)navigator.vibrate(60);pinfo()};
+ const down=e=>{e.preventDefault();ayuda.style.display='none';for(const t of e.changedTouches){trazo++;last[t.identifier]={x:t.clientX,y:t.clientY,t:e.timeStamp,col:COL[trazo%COL.length],v:0};c.fillStyle=last[t.identifier].col;c.beginPath();c.arc(t.clientX,t.clientY,3.5,0,7);c.fill()}pinfo()};
+ const move=e=>{e.preventDefault();for(const t of e.changedTouches){const a=last[t.identifier];if(!a)continue;const x=t.clientX,y=t.clientY,d=Math.hypot(x-a.x,y-a.y),dt=Math.max(1,e.timeStamp-a.t),vel=d/dt;
+  // Brinco: un salto mucho mayor que la velocidad que traía el dedo = zona que no detectó
+  if(d>Math.max(70,a.v*dt*4)&&a.v>0){marcaCorte((x+a.x)/2,(y+a.y)/2)}else{c.strokeStyle=a.col;c.lineWidth=6;c.lineCap='round';c.beginPath();c.moveTo(a.x,a.y);c.lineTo(x,y);c.stroke();largo+=d}
+  a.v=a.v?a.v*.7+vel*.3:vel;a.x=x;a.y=y;a.t=e.timeStamp}};
  const up=e=>{for(const t of e.changedTouches)delete last[t.identifier]};
  cv.addEventListener('touchstart',down,{passive:false});cv.addEventListener('touchmove',move,{passive:false});cv.addEventListener('touchend',up);cv.addEventListener('touchcancel',up);
- let mx=null;cv.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')mx=[e.clientX,e.clientY]});cv.addEventListener('pointermove',e=>{if(mx&&e.buttons){c.beginPath();c.moveTo(...mx);c.lineTo(e.clientX,e.clientY);c.stroke();mx=[e.clientX,e.clientY]}});cv.addEventListener('pointerup',()=>mx=null);
- bar.querySelector('#lBorrar').onclick=()=>{c.fillStyle='#000';c.fillRect(0,0,innerWidth,innerHeight)};
- bar.querySelector('#lListo').onclick=async()=>{bar.style.display='none';ayuda.style.display='none';await new Promise(r=>setTimeout(r,120));await capturar('lineas');cv.remove();bar.remove();ayuda.remove();if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>{});
-  ventana('lineas','Táctil (líneas)','<p class="big">¿Las líneas salieron continuas en toda la pantalla?</p><p class="muted">Si alguna línea se cortaba o brincaba en una zona, el táctil falla ahí. La captura quedó guardada como evidencia.</p>')};
- limpiar=()=>{bar.remove();ayuda.remove();cv.remove()}}
+ let mx=null;cv.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'){mx=[e.clientX,e.clientY];trazo++;pinfo()}});cv.addEventListener('pointermove',e=>{if(mx&&e.buttons){c.strokeStyle=COL[trazo%COL.length];c.lineWidth=6;c.lineCap='round';c.beginPath();c.moveTo(...mx);c.lineTo(e.clientX,e.clientY);c.stroke();mx=[e.clientX,e.clientY]}});cv.addEventListener('pointerup',()=>mx=null);
+ bar.querySelector('#lBorrar').onclick=()=>{c.clearRect(0,0,W,H);trazo=0;cortes=0;pinfo()};
+ bar.querySelector('#lListo').onclick=async()=>{bar.style.display='none';ayuda.style.display='none';await new Promise(r=>setTimeout(r,150));await capturar('lineas');limpiar();
+  ventana('lineas','Táctil (líneas)',`<p class="big">${cortes?`❌ Se detectaron ${cortes} corte(s) en las líneas`:'✅ Sin cortes detectados'}</p><p class="muted">${trazo} trazos. Revisa también a simple vista: si alguna línea no salía donde pasabas el dedo, el táctil falla ahí. La captura quedó guardada como evidencia.</p>`);
+  if(cortes)R.lineas={estado:'bad',nota:cortes+' cortes detectados'}};
+ limpiar=()=>{[fondo,cv,info,bar,ayuda].forEach(e=>e.remove())}}
 let AC=null;function ctx(){AC=AC||new(window.AudioContext||window.webkitAudioContext)();AC.resume();return AC}
 function tono(f=440,d=1,pan=0){const c=ctx(),o=c.createOscillator(),g=c.createGain(),p=c.createStereoPanner?c.createStereoPanner():null;o.frequency.value=f;g.gain.value=.2;if(p){p.pan.value=pan;o.connect(g).connect(p).connect(c.destination)}else o.connect(g).connect(c.destination);o.start();o.stop(c.currentTime+d)}
 function bocina(){const v=ventana('bocina','Bocina','<p>Sube el volumen y toca los botones. El sonido debe salir limpio, sin rasposo ni cortes.</p><div class="card" style="display:grid;gap:8px"><button id="bAmb" class="primary">🔊 Tono</button><button id="bIzq">◀ Bocina izquierda / inferior</button><button id="bDer">Bocina derecha / superior ▶</button><button id="bBar">🎵 Barrido de graves a agudos</button></div>');
@@ -145,9 +162,16 @@ async function microfono(){const v=ventana('microfono','Micrófono','<p>Habla ce
   v.querySelector('#mPlay').onclick=()=>new Audio(url).play()}catch{v.querySelector('#mSt').textContent='No se pudo usar el micrófono (revisa el permiso)'}}
 async function camara(facing,id,titulo){const v=ventana(id,titulo,'<video id="cV" autoplay playsinline muted></video><p id="cSt" class="muted">Abriendo cámara…</p><p class="muted">Revisa que enfoque, que no tenga manchas ni rayas y que no se vea borrosa.</p>');let st;limpiar=()=>st?.getTracks().forEach(t=>t.stop());
  try{st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:facing}},audio:false}).catch(()=>navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:false}));const vd=v.querySelector('#cV');vd.srcObject=st;await vd.play();v.querySelector('#cSt').textContent='Cámara activa · '+(st.getVideoTracks()[0].label||titulo);setTimeout(()=>v.isConnected&&capturar(id),1800)}catch{v.querySelector('#cSt').textContent='No se pudo abrir esta cámara'}}
-async function flash(){const v=ventana('flash','Flash','<p>Se intentará encender la linterna con la cámara trasera.</p><button id="fOn" class="primary">🔦 Encender / apagar</button><p id="fSt" class="muted"></p><video id="fV" autoplay playsinline muted class="hidden"></video>');let st,on=false;limpiar=()=>st?.getTracks().forEach(t=>t.stop());
- v.querySelector('#fOn').onclick=async()=>{try{if(!st){st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:'environment'}},audio:false});const vd=v.querySelector('#fV');vd.srcObject=st;await vd.play()}const tr=st.getVideoTracks()[0];if(!(tr.getCapabilities?.()||{}).torch)throw Error('sin');on=!on;await tr.applyConstraints({advanced:[{torch:on}]});v.querySelector('#fSt').textContent=on?'Linterna encendida: ¿prendió el flash?':'Linterna apagada'}
-  catch{v.querySelector('#fSt').textContent='El navegador no puede controlar el flash en este equipo: enciéndelo desde el menú rápido (desliza desde arriba) y marca el resultado.'}}}
+async function flash(){const v=ventana('flash','Flash','<div class="anim" id="fAn"><span>🔦</span></div><button id="fOn" class="primary">🔦 Encender flash</button><p id="fSt" class="muted">Busca entre las cámaras traseras la que tiene linterna.</p><video id="fV" autoplay playsinline muted style="width:1px;height:1px;opacity:0;position:absolute"></video>');
+ let st=null,tr=null,on=false;const msg=t=>v.querySelector('#fSt').textContent=t,vd=v.querySelector('#fV');
+ limpiar=()=>{try{tr&&on&&tr.applyConstraints({advanced:[{torch:false}]})}catch{}st?.getTracks().forEach(t=>t.stop())};
+ const abrirCam=async c=>{st?.getTracks().forEach(t=>t.stop());st=await navigator.mediaDevices.getUserMedia({video:c,audio:false});vd.srcObject=st;await vd.play().catch(()=>{});await new Promise(r=>setTimeout(r,500));tr=st.getVideoTracks()[0];return !!(tr.getCapabilities?.()||{}).torch};
+ const buscar=async()=>{msg('Buscando la cámara con flash…');if(await abrirCam({facingMode:{ideal:'environment'}}))return true;
+  const devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');const traseras=devs.filter(d=>/back|rear|trasera|environment|0$/i.test(d.label));
+  for(const d of [...traseras,...devs.filter(x=>!traseras.includes(x))]){try{if(await abrirCam({deviceId:{exact:d.deviceId}}))return true}catch{}}return false};
+ v.querySelector('#fOn').onclick=async()=>{try{if(!tr||!(tr.getCapabilities?.()||{}).torch){if(!await buscar())throw Error('sin')}on=!on;await tr.applyConstraints({advanced:[{torch:on}]});
+  v.querySelector('#fOn').textContent=on?'🔦 Apagar flash':'🔦 Encender flash';v.querySelector('#fAn').className='anim '+(on?'ok':'');msg(on?'¿Prendió el flash? Míralo atrás del equipo.':'Flash apagado')}
+  catch{msg('Este navegador no deja controlar el flash en este equipo. Enciéndelo desde el menú rápido (desliza desde arriba → Linterna) y marca el resultado.')}}}
 function vibracion(){const v=ventana('vibracion','Vibración','<p>Toca el botón y siente la vibración.</p><button id="vB" class="primary">📳 Vibrar</button><p id="vSt" class="muted"></p>');v.querySelector('#vB').onclick=()=>{const ok=navigator.vibrate?.([400,150,400,150,800]);v.querySelector('#vSt').textContent=ok?'¿Vibró?':'Este navegador no puede vibrar: prueba con una notificación o llamada y marca el resultado.'}}
 function botonesP(){const N={volumen_subir:'Subir volumen',volumen_bajar:'Bajar volumen',encendido:'Encendido (apaga y prende la pantalla)'};
  const v=ventana('botones','Botones','<p>Presiona cada botón. La PC los detecta por el cable USB y se marcan solos.</p><div class="keys" id="kList"></div><p class="muted">El de encendido apaga la pantalla: vuelve a presionarlo para regresar aquí.</p>');
@@ -183,6 +207,8 @@ $('#todo').onclick=()=>{cola=lista().filter(([id,,,au])=>!au&&!estado(id)).map(t
 $('#fin').onclick=async()=>{const falta=lista().filter(([id])=>!estado(id)).length;if(falta&&!confirm(`Faltan ${falta} pruebas. ¿Terminar de todos modos?`))return;await enviar(true);
  document.body.innerHTML=`<div style="padding:40px 20px;text-align:center"><div style="font-size:60px">✅</div><h1>Pruebas enviadas a la orden</h1><p class="muted">Ya puedes revisar y guardar los resultados en la PC.</p></div>`};
 if(!SID)$('#sync').textContent='Ábrelo desde la orden en la PC para guardar los resultados';
+(()=>{const i=document.createElement('div');i.className='inicio';i.innerHTML='<div style="font-size:64px">🧪</div><h1>Diagnóstico del equipo</h1><p class="muted">Se pondrá en pantalla completa una sola vez y la pantalla no se apagará mientras haces las pruebas.</p><button class="primary">▶ Empezar</button>';i.querySelector('button').onclick=()=>{full();i.remove()};document.body.appendChild(i)})();
+document.addEventListener('click',()=>{if(!document.querySelector('.inicio'))full()},true);
 pintar();leer();setInterval(()=>{if(!document.querySelector('.full'))leer()},4000);
 </script>
 </body>
