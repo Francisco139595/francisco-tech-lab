@@ -294,11 +294,11 @@ else if(b.dataset.all){items.forEach(k=>st[k]=b.dataset.all);paint()}
 else if(b.dataset.off!==undefined){items.forEach(k=>st[k]=k==='Enciende'?'bad':'np');paint();let o=ov.querySelector('.pmObs');if(!o.value.trim())o.value='El equipo llegó apagado / no enciende: no se pudieron verificar sus funciones al recibirlo.'}
 else if(b.dataset.save!==undefined){let d2=pruebaData();d2[fase]={fecha:new Date().toISOString(),tipo:t,items:{...st},obs:ov.querySelector('.pmObs').value.trim()};pruebaSave(d2);ov.remove();toast('Prueba de '+fase+' guardada. Recuerda Guardar la orden.')}};
 
-let telTimer=null;const telSt=ov.querySelector('.telSt');
-const telAplicar=d=>{let m=pruebaMapTelefono(d,items),n=0;for(const [k,v] of Object.entries(m)){st[k]=v;n++}paint();telSt.textContent=d.terminada?`✅ El teléfono terminó (${n} resultados): revisa y guarda`:`📱 Recibidos ${n} resultados… sigue en el teléfono`};
+let telTimer=null,telCaps={};const telSt=ov.querySelector('.telSt');
+const telAplicar=d=>{let m=pruebaMapTelefono(d,items),n=0;for(const [k,v] of Object.entries(m)){st[k]=v;n++}paint();let nc=Object.keys(telCaps).length;telSt.textContent=(d.terminada?`✅ El teléfono terminó (${n} resultados): revisa y guarda`:`📱 Recibidos ${n} resultados… sigue en el teléfono`)+(nc?` · 📸 ${nc} captura(s) de evidencia ${editing?'guardadas en las fotos':'(se guardan al guardar la orden)'}`:'')};
 const telIniciar=async()=>{try{telSt.textContent='Abriendo el menú en el teléfono…';let devs=(await api('/api/adb/dispositivos')).filter(x=>x.estado==='device');if(!devs.length){telSt.textContent='Conecta el equipo por USB (con depuración activada)';return}
  let r=await post('/api/adb/'+encodeURIComponent(devs[0].serial)+'/abrir_pruebas',{reparacion_id:(typeof editing!=='undefined'&&editing)||null,fase,tipo:t});telSt.textContent='📱 Menú abierto en el teléfono · esperando resultados…';clearInterval(telTimer);
- telTimer=setInterval(async()=>{if(!ov.isConnected){clearInterval(telTimer);return}try{let x=await fetch('/api/prueba/'+r.sesion);if(!x.ok){clearInterval(telTimer);telSt.textContent='La sesión de prueba terminó';return}let d=await x.json();telAplicar(d);if(d.terminada)clearInterval(telTimer)}catch{}},2000)}catch(e){telSt.textContent='No se pudo abrir: '+e.message}};
+ telTimer=setInterval(async()=>{if(!ov.isConnected){clearInterval(telTimer);return}try{let x=await fetch('/api/prueba/'+r.sesion);if(!x.ok){clearInterval(telTimer);telSt.textContent='La sesión de prueba terminó';return}let d=await x.json();telAplicar(d);pruebaCapturas(r.sesion,fase,d.capturas,telCaps,d.resultados||{});if(d.terminada)clearInterval(telTimer)}catch{}},2000)}catch(e){telSt.textContent='No se pudo abrir: '+e.message}};
 ov.querySelector('[data-tel]').onclick=telIniciar;if(opts.telefono)setTimeout(telIniciar,50);
 document.body.appendChild(ov)}
 function pruebaOmitidos(){try{return JSON.parse(localStorage.getItem('ftl.pruebas.omitir')||'[]')}catch{return[]}}
@@ -383,6 +383,14 @@ function pruebaMapTelefono(d,items){const R=d.resultados||{},A=d.auto||{},B=d.bo
  return out}
 // El botón viejo "Abrir pruebas en el teléfono" ahora abre la prueba de la orden con el menú nuevo
 const _openTestsSolo=openTests;openTests=function(){if(!$('#repForm'))return _openTestsSolo();let d=pruebaData();pruebaModal(d.ingreso?'entrega':'ingreso',{telefono:true})};
+
+// Capturas de evidencia (táctil, líneas, multitáctil): se guardan como fotos de la orden
+const CAPTURA_NOMBRE={tactil:'táctil (cuadros)',lineas:'táctil (líneas)',multitactil:'multitáctil'};
+async function pruebaCapturas(sid,fase,caps,vistas,res){for(const [k,fecha] of Object.entries(caps||{})){if(!res[k]||vistas[k]===fecha)continue;vistas[k]=fecha;
+ try{let c=await (await fetch(`/api/prueba/${sid}/captura/${k}`)).json(),blob=await (await fetch(c.img)).blob(),nombre=`Evidencia prueba ${CAPTURA_NOMBRE[k]||k} (${fase})`;
+  if(typeof editing!=='undefined'&&editing){let b=await compress(blob),data=await new Promise(ok=>{let fr=new FileReader();fr.onload=()=>ok(fr.result);fr.readAsDataURL(b)});
+   await post(`/api/reparaciones/${editing}/fotos`,{etapa:fase==='entrega'?'salida':'ingreso',descripcion:nombre,imagen:data})}
+  else assistantPhotos.push(new File([blob],nombre+'.jpg',{type:blob.type||'image/jpeg'}));}catch(e){console.warn('Captura no guardada',e);delete vistas[k]}}}
 
 // IMPORTANTE: debe ir al FINAL del archivo, después de todos los wrappers de initTabs
 // (precio, proyectos, impresiones 3D), para que todas las pestañas aparezcan al abrir.
