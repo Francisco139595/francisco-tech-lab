@@ -96,3 +96,5 @@ body.menu-open .sidebar{display:flex;z-index:60;width:240px;box-shadow:0 0 0 100
 .photos video.photo{background:#000}
 @media print{.photos video{display:none}}
 #pruebaModal .lapLink{display:flex;flex-direction:column;gap:6px;margin-top:6px}#pruebaModal .lapLink input{width:100%;font-size:12px}#pruebaModal .lapLink.hidden{display:none}
+#pruebaModal .lapUrl{font-family:ui-monospace,Consolas,monospace;font-size:15px;padding:8px 10px;border-radius:8px;background:var(--surface,#fff);border:1px solid var(--line,#ddd);word-break:break-all}
+#pruebaModal .lapCode{font-family:ui-monospace,Consolas,monospace;font-size:34px;font-weight:800;letter-spacing:5px;text-align:center;padding:6px;border-radius:10px;background:#7c3aed;color:#fff}
