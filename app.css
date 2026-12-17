@@ -65,3 +65,18 @@ body.menu-open .sidebar{display:flex;z-index:60;width:240px;box-shadow:0 0 0 100
 #lockBig .lbPat{width:min(300px,80vw);aspect-ratio:1;background:#0003;border-radius:14px}
 #lockBig .lbTxt{font-size:18px;font-weight:600;letter-spacing:1px}
 #lockBig .lbPass{font-size:34px;font-weight:700;word-break:break-all;text-align:center;background:#0003;padding:16px 20px;border-radius:12px;width:100%}
+#pruebaModal{position:fixed;inset:0;background:#000c;z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px}
+#pruebaModal .pmBox{background:var(--panel,#1f2937);color:inherit;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px;width:min(620px,96vw);max-height:94vh;overflow:auto}
+#pruebaModal .pmRow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #8883;flex-wrap:wrap}
+#pruebaModal .pmBtns{display:flex;gap:4px}
+#pruebaModal .pmBtns button{padding:6px 10px;font-size:13px;opacity:.55}
+#pruebaModal .pmBtns button.on{opacity:1;font-weight:700}
+#pruebaModal .pmBtns button.on.ok{background:#16a34a;color:#fff}
+#pruebaModal .pmBtns button.on.bad{background:#dc2626;color:#fff}
+#pruebaModal .pmBtns button.on.na{background:#6b7280;color:#fff}
+#pruebaOffer{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9998;background:var(--panel,#1f2937);color:inherit;border:2px solid #8b5cf6;border-radius:14px;padding:12px 16px;display:flex;flex-direction:column;gap:8px;box-shadow:0 8px 30px #0006;max-width:94vw}
+.pruebaCmp{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+.pruebaCmp th,.pruebaCmp td{padding:4px 6px;border-bottom:1px solid #8883;text-align:left}
+.pruebaCmp tr.fixed td:last-child{color:#16a34a;font-weight:700}
+.pruebaCmp tr.broke td:last-child{color:#dc2626;font-weight:700}
+.pruebaCmp tr.still td:last-child{color:#d97706}
