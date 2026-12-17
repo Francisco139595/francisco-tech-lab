@@ -14,7 +14,7 @@ $cfg = (Invoke-WebRequest -UseBasicParsing ($base + 'config.js')).Content
 $url = [regex]::Match($cfg, "supabaseUrl\s*:\s*['""]([^'""]+)").Groups[1].Value.TrimEnd('/')
 $key = [regex]::Match($cfg, "supabasePublishableKey\s*:\s*['""]([^'""]+)").Groups[1].Value
 $h = @{ apikey = $key; 'x-prueba-token' = $c }
-function Leer { @(Invoke-RestMethod -Headers $h ($url + "/rest/v1/pruebas?token=eq.$c&select=dispositivo"))[0] }
+function Leer { @(Invoke-RestMethod -TimeoutSec 10 -Headers $h ($url + "/rest/v1/pruebas?token=eq.$c&select=dispositivo"))[0] }
 function Mandar($es) {
   try {
   $row = Leer; if (-not $row) { return }
@@ -22,22 +22,22 @@ function Mandar($es) {
   $d | Add-Member -NotePropertyName estres -NotePropertyValue $es -Force
   $hh = $h.Clone(); $hh['Content-Type'] = 'application/json; charset=utf-8'; $hh['Prefer'] = 'return=minimal'
   $json = @{ dispositivo = $d } | ConvertTo-Json -Depth 6 -Compress
-  Invoke-RestMethod -Method Patch -Headers $hh -Body ([Text.Encoding]::UTF8.GetBytes($json)) ($url + "/rest/v1/pruebas?token=eq.$c") -ErrorAction Stop | Out-Null
+  Invoke-RestMethod -TimeoutSec 10 -Method Patch -Headers $hh -Body ([Text.Encoding]::UTF8.GetBytes($json)) ($url + "/rest/v1/pruebas?token=eq.$c") -ErrorAction Stop | Out-Null
   } catch { Log "No se pudo mandar a la orden: $($_.Exception.Message)" }
 }
 if (-not (Leer)) { Write-Host 'Codigo no valido o caducado. Genera otro desde la orden.' -ForegroundColor Red; return }
 
 Add-Type -TypeDefinition @'
-using System; using System.Threading;
+using System; using System.Threading; using System.Runtime.CompilerServices;
 public static class FtlEstres2 {
   public static volatile bool Parar;
   public static long Ops, ErroresCpu, ErroresRam, MbReservados;
   public static int Pasadas; public static double Avance; public static string Error = "";
-  static double Bloque() { double x = 0; for (int i = 1; i < 200000; i++) x += Math.Sqrt(i) * Math.Sin(i); return x; }
+  [MethodImpl(MethodImplOptions.NoInlining)] static double Bloque() { double x = 0; for (int i = 1; i < 200000; i++) x += Math.Sqrt(i) * Math.Sin(i); return x; }
   public static void Cpu(int hilos) {
     double refv = Bloque();
     for (int t = 0; t < hilos; t++) {
-      var th = new Thread(() => { try { while (!Parar) { if (Bloque() != refv) Interlocked.Increment(ref ErroresCpu); Interlocked.Increment(ref Ops); } } catch (Exception ex) { Error += "CPU: " + ex.Message + " "; } });
+      var th = new Thread(() => { try { while (!Parar) { if (Bloque() != refv) Interlocked.Increment(ref ErroresCpu); Interlocked.Increment(ref Ops); Thread.Sleep(0); } } catch (Exception ex) { Error += "CPU: " + ex.Message + " "; } });
       th.IsBackground = true; th.Priority = ThreadPriority.BelowNormal; th.Start();
     }
   }
@@ -45,16 +45,16 @@ public static class FtlEstres2 {
   public static void Ram(long mb) {
     var th = new Thread(() => { try {
       int n = (int)(mb / 256); var lista = new System.Collections.Generic.List<ulong[]>();
-      try { for (int i = 0; i < n; i++) { lista.Add(new ulong[33554432]); MbReservados += 256; } } catch (OutOfMemoryException) { }
+      try { for (int i = 0; i < n; i++) { lista.Add(new ulong[33554432]); MbReservados += 256; Thread.Sleep(0); } } catch (OutOfMemoryException) { }
       B = lista.ToArray(); int pas = 0;
       while (!Parar && B.Length > 0) {
         ulong s = (ulong)(pas + 1) * 0x9E3779B97F4A7C15UL; bool inv = (pas % 2) == 1;
         for (int b = 0; b < B.Length && !Parar; b++) { var a = B[b]; ulong k = s ^ (ulong)b;
           for (int i = 0; i < a.Length; i++) { ulong v = ((ulong)i * 0xFF51AFD7ED558CCDUL) ^ k; a[i] = inv ? ~v : v; }
-          Avance = (b + 1) * 50.0 / B.Length; }
+          Avance = (b + 1) * 50.0 / B.Length; Thread.Sleep(0); }
         for (int b = 0; b < B.Length && !Parar; b++) { var a = B[b]; ulong k = s ^ (ulong)b; long e = 0;
           for (int i = 0; i < a.Length; i++) { ulong v = ((ulong)i * 0xFF51AFD7ED558CCDUL) ^ k; if (a[i] != (inv ? ~v : v)) e++; }
-          if (e > 0) Interlocked.Add(ref ErroresRam, e); Avance = 50 + (b + 1) * 50.0 / B.Length; }
+          if (e > 0) Interlocked.Add(ref ErroresRam, e); Avance = 50 + (b + 1) * 50.0 / B.Length; Thread.Sleep(0); }
         if (!Parar) { pas++; Pasadas = pas; }
       }
       B = null; lista = null; GC.Collect();
@@ -65,7 +65,7 @@ public static class FtlEstres2 {
 '@
 
 function Temp {
-  $z = @(Get-CimInstance Win32_PerfFormattedData_Counters_ThermalZoneInformation)
+  $z = @(Get-CimInstance Win32_PerfFormattedData_Counters_ThermalZoneInformation -OperationTimeoutSec 3)
   $v = @($z | ForEach-Object { if ($_.HighPrecisionTemperature) { $_.HighPrecisionTemperature / 10 } elseif ($_.Temperature) { $_.Temperature } } | Where-Object { $_ -gt 250 })
   if ($v.Count) { [math]::Round((($v | Measure-Object -Maximum).Maximum) - 273.15, 1) } else { $null }
 }
@@ -76,7 +76,7 @@ function Gpu {
     if ($l) { $p = $l -split ',\s*'; return @{ t = [int]$p[0]; u = [int]$p[1]; n = $p[2].Trim() } } } catch {}
   return $null
 }
-function Frec { $p = Get-CimInstance Win32_PerfFormattedData_Counters_ProcessorInformation -Filter "Name='_Total'"; if ($p) { [int]$p.PercentProcessorPerformance } else { $null } }
+function Frec { $p = Get-CimInstance Win32_PerfFormattedData_Counters_ProcessorInformation -Filter "Name='_Total'" -OperationTimeoutSec 3; if ($p) { [int]$p.PercentProcessorPerformance } else { $null } }
 
 $os = Get-CimInstance Win32_OperatingSystem
 $libre = [math]::Floor($os.FreePhysicalMemory / 1024); $total = [math]::Round($os.TotalVisibleMemorySize / 1MB, 1)
