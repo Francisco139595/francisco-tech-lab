@@ -445,6 +445,83 @@ function lapEstres(ov,e,aplicar){const ahora=Date.now();if(ov._esT!==e.transcurr
  const n=`Estrés ${e.minutos} min${e.estado==='cancelado'?' (cancelado)':''}: procesador ${e.hilos} hilos al 100% + RAM ${(e.ram_mb/1024).toFixed(1)} GB (${e.ram_pasadas} pasadas${e.ram_pasadas?'':', ninguna completa: usa más minutos'}) · temperatura ${e.temp_max!=null?`inicio ${e.temp_ini} °C, máx ${e.temp_max} °C, prom ${e.temp_prom} °C`:'sin sensor'} · velocidad ${e.frec_ini??'—'}%→${e.frec_fin??'—'}%${e.gpu_temp_max!=null?` · tarjeta gráfica máx ${e.gpu_temp_max} °C, uso prom ${e.gpu_uso_prom}%`:''} · errores RAM ${e.ram_errores}, CPU ${e.cpu_errores}`+(caliente?' · SE SOBRECALIENTA':'')+(gpuCaliente?' · LA TARJETA GRÁFICA SE SOBRECALIENTA':'')+(frena?` · BAJA ${caida}% DE VELOCIDAD POR CALOR`:'');
  const ob=ov.querySelector('.pmObs');if(ob&&!ob.value.includes(n))ob.value=ob.value.split('\n').filter(l=>l&&!l.startsWith('Estrés ')).concat(n).join('\n')}
 
+// ===== Cotización v2: dictado primero, campos claros, garantías para elegir y mensaje bien presentado =====
+const GARANTIAS={pantalla:'15 días solo por defectos de fábrica. No cubre golpes, rayaduras, humedad ni pantalla quebrada.',bateria:'30 días por defecto de fábrica. No cubre golpes, humedad ni daños por mal uso.',mano_obra:'30 días sobre la reparación realizada.',sin:'Sin garantía.'};
+const GARANTIA_NOMBRES={pantalla:'Pantalla / display (15 días)',bateria:'Batería (30 días)',mano_obra:'Mano de obra / centro de carga (30 días)',sin:'Sin garantía',otra:'Otra (escribirla)'};
+function garantiaTexto(o){return String(o?.garantia_tipo&&o.garantia_tipo!=='otra'?GARANTIAS[o.garantia_tipo]||o.garantia||'':o?.garantia||'').trim()}
+function cotFecha(d){return d.toLocaleDateString('es-MX',{day:'numeric',month:'long',year:'numeric'})}
+quoteMessage=function(q){
+ const nombre=String(q.cliente_nombre||'').trim().split(/\s+/)[0]||'',equipo=[q.marca,q.modelo].filter(x=>String(x||'').trim()).join(' ')||(equipoTipos[q.tipo_equipo]||'equipo'),
+  ops=(Array.isArray(q.opciones)?q.opciones:[]).filter(o=>String(o.nombre||'').trim()||Number(o.precio)),items=(Array.isArray(q.conceptos)?q.conceptos:[]).filter(c=>String(c.descripcion||'').trim()||Number(c.precio_unitario)),
+  money=n=>'$'+Number(n||0).toLocaleString('es-MX',{minimumFractionDigits:0,maximumFractionDigits:2}),base=q.creado?new Date(q.creado):new Date(),dias=Number(q.vigencia_dias||15),
+  vence=new Date(base.getFullYear(),base.getMonth(),base.getDate()+dias),nums=['1️⃣','2️⃣','3️⃣','4️⃣','5️⃣','6️⃣','7️⃣','8️⃣','9️⃣'];
+ let m=`*Francisco Tech Lab* 🔧\nCotización${q.id?' COT-'+String(q.id).padStart(4,'0'):''} · ${cotFecha(base)}\n\n`;
+ m+=`Hola${nombre?' '+nombre:''} 👋 Esta es la cotización para tu *${equipo}*${String(q.descripcion||'').trim()?` (${String(q.descripcion).trim()})`:''}:\n\n`;
+ const gs=[...new Set(ops.map(garantiaTexto))],unaGarantia=gs.length===1;
+ if(ops.length){m+=ops.map((o,i)=>`${ops.length>1?nums[i]||(i+1)+'.':'🔹'} *${String(o.nombre||'Reparación').trim()}* — *${money(o.precio)}* (precio final)${String(o.detalle||'').trim()?`\n      ${String(o.detalle).trim()}`:''}${!unaGarantia&&garantiaTexto(o)?`\n      🛡️ Garantía: ${garantiaTexto(o)}`:''}`).join('\n')+'\n\n'}
+ else if(items.length){m+=items.map(c=>`🔹 ${String(c.descripcion||'Concepto').trim()} — ${money(Number(c.cantidad||1)*Number(c.precio_unitario||0))}`).join('\n')+`\n*Total: ${money(q.total)}*\n\n`}
+ if(unaGarantia&&gs[0])m+=`🛡️ Garantía: ${gs[0]}\n`;
+ if(String(q.entrega||'').trim())m+=`📦 Entrega: ${String(q.entrega).trim()}\n`;
+ if(q.anticipo!=null&&q.anticipo!=='')m+=`💵 Anticipo: ${Number(q.anticipo)>0?money(q.anticipo):'sin anticipo'}\n`;
+ if(q.sin_pruebas)m+=`⚠️ Como el equipo llegó sin poder probarse, solo respondemos por la reparación realizada${String(q.descripcion||'').trim()?` (${String(q.descripcion).trim()})`:''}. No nos hacemos responsables de otras fallas que pudiera tener y que no se pudieron revisar (cámara, bocinas, botones, carga, etc.).\n`;
+ if(q.pedir_contrasena)m+=`🔐 Para la entrega necesitamos la contraseña o patrón del equipo, solo para probar que todo funcione bien: táctil, colores, brillo y que no haya manchas ni líneas. Si no nos la proporcionas, no podremos comprobar su funcionamiento y la garantía cubrirá únicamente la pieza instalada, sin responder por fallas que no se pudieron revisar.\n`;
+ if(String(q.notas||'').trim())m+=`📝 ${String(q.notas).trim()}\n`;
+ m+=`\n${ops.length>1?`Responde *${ops.map((_,i)=>i+1).slice(0,-1).join('*, *')}* o *${ops.length}* para confirmar ✅`:'Responde a este mensaje para confirmar ✅'}\nVálida hasta el ${cotFecha(vence)}.\n¡Gracias por tu confianza! 🙌`;
+ return m};
+quotePrint=function(id){const q=quotesCache.find(x=>x.id===id);if(!q)return;const w=open('','_blank');
+ w.document.write(`<title>COT-${String(q.id).padStart(4,'0')}</title><style>body{font-family:system-ui,sans-serif;max-width:640px;margin:30px auto;line-height:1.5;color:#111}h1{margin:0}pre{white-space:pre-wrap;font:inherit}</style><h1>Francisco Tech Lab</h1><p>${esc(q.cliente_nombre||'')} ${q.cliente_contacto?'· '+esc(q.cliente_contacto):''}</p><pre>${esc(quoteMessage(q).replace(/\*/g,''))}</pre><script>onload=()=>print()<\/script>`);w.document.close()};
+const _convertQuoteV1=convertQuote;convertQuote=async function(id){const q=quotesCache.find(x=>x.id===id);if(!q||!(q.opciones||[]).length||q.entrega==null&&q.anticipo==null)return _convertQuoteV1(id);
+ const op=q.opciones.length===1?q.opciones[0]:null;let elegida=op;if(!op){const n=prompt('¿Qué opción eligió el cliente?\n'+q.opciones.map((o,i)=>`${i+1}. ${o.nombre} — $${o.precio}`).join('\n'),'1');if(n===null)return;elegida=q.opciones[Number(n)-1]||q.opciones[0]}
+ try{const rep=await post('/api/reparaciones',{tipo_equipo:q.tipo_equipo,marca:q.marca,modelo:q.modelo,falla_reportada:q.descripcion,trabajo_realizado:elegida.nombre,costo:Number(elegida.precio||0),anticipo:Number(q.anticipo||0),cliente_nuevo:q.cliente_nombre?{nombre:q.cliente_nombre,telefono:q.cliente_contacto}:undefined});
+  await api('/rest/v1/cotizaciones?id=eq.'+id,{method:'PATCH',body:JSON.stringify({estado:'convertida',reparacion_id:rep.id})});toast('Cotización convertida en orden');tabset('Cotizaciones')}catch(e){alert(e.message)}};
+quoteForm=async function(id){
+ const q=quotesCache.find(x=>x.id===id)||{opciones:[],vigencia_dias:15,estado:'pendiente'},p=!id&&window.priceQuotePrefill;window.priceQuotePrefill=null;
+ const viejos=(q.conceptos||[]).filter(c=>String(c.descripcion||'').trim()||Number(c.precio_unitario));let ops=Array.isArray(q.opciones)?[...q.opciones]:[];
+ if(!ops.length&&viejos.length)ops=viejos.map(c=>({nombre:c.descripcion,precio:Number(c.cantidad||1)*Number(c.precio_unitario||0),garantia_tipo:'otra',garantia:'',detalle:''}));
+ if(p)ops=[{nombre:p.descripcion||'Reparación',precio:Number(p.total||0),garantia_tipo:'',garantia:'',detalle:''}];
+ const v=$('#view');v.innerHTML=`<section class="panel cot2"><h2>${id?'Editar cotización COT-'+String(id).padStart(4,'0'):'Nueva cotización'}</h2>
+ <div class="grid"><label>Cliente<input id="qCliente" value="${esc(q.cliente_nombre||'')}" placeholder="Escribe para buscar tus clientes"></label><label>WhatsApp / teléfono<input id="qContacto" value="${esc(q.cliente_contacto||'')}"></label></div>
+ <div class="cotDict"><b>🎤 Dicta la cotización</b><textarea id="qDictation" data-voice-ready="1" maxlength="4000" placeholder="Ej.: Motorola g82, cambio de display. Pantalla genérica 1100 total y original 1600. Se entrega el miércoles antes de cerrar. No dejó anticipo. Llegó con la pantalla quebrada y no se pudo probar. Pedir contraseña."></textarea>
+  <div class="row"><button type="button" id="qMic" class="voice-button">🎤 Dictar</button><button type="button" class="primary" id="qOrganize">✨ Organizar</button></div><div id="qDudas" class="muted"></div></div>
+ <h3>Así le llegará al cliente</h3><pre id="qPreview" class="cotPreview"></pre>
+ <details class="cotEdit" ${id||p?'open':''}><summary>✏️ Corregir a mano</summary>
+  <div class="grid"><label>Tipo de equipo<select id="qTipo">${Object.entries(equipoTipos).map(([k,l])=>`<option value="${esc(k)}" ${(q.tipo_equipo||p?.tipo_equipo)===k?'selected':''}>${esc(l)}</option>`).join('')}</select></label><label>Marca<input id="qMarca" value="${esc(q.marca||p?.marca||'')}"></label><label>Modelo<input id="qModelo" value="${esc(q.modelo||'')}"></label>
+  <label class="span-all">Falla o reparación<input id="qDesc" value="${esc(q.descripcion||p?.descripcion||'')}" placeholder="Ej.: cambio de display"></label></div>
+  <h4>Opciones para el cliente</h4><div id="qOptions"></div><button type="button" id="qAddOption">＋ Agregar opción</button>
+  <div class="grid"><label>Entrega<input id="qEntrega" value="${esc(q.entrega||'')}" placeholder="Ej.: miércoles 30 de diciembre, antes de cerrar"></label><label>Anticipo<input id="qAnticipo" type="number" min="0" step="1" value="${q.anticipo??''}" placeholder="0 = sin anticipo"></label><label>Vigencia (días)<input id="qVigencia" type="number" min="1" value="${q.vigencia_dias||15}"></label></div>
+  <label class="chk"><input type="checkbox" id="qSinPruebas" ${q.sin_pruebas?'checked':''}> ⚠️ No se pudo probar: solo respondemos por la falla reportada</label>
+  <label class="chk"><input type="checkbox" id="qContrasena" ${q.pedir_contrasena?'checked':''}> 🔐 Pedir contraseña para probar la pantalla en la entrega</label>
+  <label class="span-all">Nota para el cliente<textarea id="qNotas" data-voice-ready="1" placeholder="Solo si hace falta aclarar algo más">${esc(q.notas||'')}</textarea></label>
+ </details>
+ <div class="row"><button class="primary" id="saveQuote">Guardar</button><button type="button" id="quoteWhatsAppBtn">📲 Enviar por WhatsApp</button><button type="button" id="qCopy">📋 Copiar mensaje</button><button onclick="tabset('Cotizaciones')">Cancelar</button></div></section>
+ <section class="panel"><h3>Cotizaciones y reparaciones parecidas</h3><div id="qSimilar" class="muted">Escribe marca y modelo.</div></section>`;
+ dictar($('#qDictation'),$('#qMic'));
+ const addOp=o=>{const row=document.createElement('div');row.className='cotOp';const gt=o?.garantia_tipo||(o?.garantia?'otra':'');
+  row.innerHTML=`<div class="grid"><label>Opción<input class="oName" value="${esc(o?.nombre||'')}" placeholder="Ej.: Pantalla genérica"></label><label>Precio final<input class="oPrice" type="number" min="0" step="1" value="${Number(o?.precio||0)||''}"></label>
+   <label>Garantía<select class="oGt"><option value="">— Elegir —</option>${Object.entries(GARANTIA_NOMBRES).map(([k,l])=>`<option value="${k}" ${gt===k?'selected':''}>${l}</option>`).join('')}</select></label></div>
+   <label class="oCustom ${gt==='otra'?'':'hidden'}">Garantía (escrita)<input class="oWarranty" value="${esc(gt==='otra'?o?.garantia||'':'')}"></label><label>Detalle (opcional)<input class="oDetail" value="${esc(o?.detalle||'')}" placeholder="Ej.: incluye mica de cristal"></label><button type="button" class="oRemove">Quitar opción</button>`;
+  row.querySelector('.oGt').onchange=e=>{row.querySelector('.oCustom').classList.toggle('hidden',e.target.value!=='otra');pinta()};row.querySelector('.oRemove').onclick=()=>{row.remove();pinta()};$('#qOptions').append(row)};
+ ops.forEach(addOp);if(!ops.length)addOp();$('#qAddOption').onclick=()=>{addOp();pinta()};
+ const datos=()=>({...q,id:id||null,cliente_nombre:$('#qCliente').value,cliente_contacto:$('#qContacto').value,tipo_equipo:$('#qTipo').value,marca:$('#qMarca').value,modelo:$('#qModelo').value,descripcion:$('#qDesc').value,notas:$('#qNotas').value,vigencia_dias:Number($('#qVigencia').value||15),
+  entrega:$('#qEntrega').value.trim(),anticipo:$('#qAnticipo').value===''?null:Number($('#qAnticipo').value),sin_pruebas:$('#qSinPruebas').checked,pedir_contrasena:$('#qContrasena').checked,conceptos:[],
+  opciones:[...document.querySelectorAll('.cotOp')].map(r=>{const t=r.querySelector('.oGt').value;return{nombre:r.querySelector('.oName').value.trim(),precio:Number(r.querySelector('.oPrice').value||0),garantia_tipo:t,garantia:t&&t!=='otra'?GARANTIAS[t]:r.querySelector('.oWarranty').value.trim(),detalle:r.querySelector('.oDetail').value.trim()}}).filter(o=>o.nombre||o.precio)});
+ const pinta=()=>{$('#qPreview').textContent=quoteMessage(datos())};$('#view .cot2').addEventListener('input',pinta);$('#view .cot2').addEventListener('change',pinta);pinta();
+ api('/api/clientes').then(cs=>{if(!cs?.length)return;const dl=document.createElement('datalist');dl.id='qClientesList';dl.innerHTML=cs.map(c=>`<option value="${esc(c.nombre||'')}">${esc(c.telefono||'')}</option>`).join('');$('#qCliente').after(dl);$('#qCliente').setAttribute('list','qClientesList');
+  $('#qCliente').addEventListener('input',()=>{const c=cs.find(x=>(x.nombre||'').trim().toLowerCase()===$('#qCliente').value.trim().toLowerCase());if(c&&!$('#qContacto').value.trim()){$('#qContacto').value=c.telefono||c.email||'';pinta()}})}).catch(()=>{});
+ const similar=async()=>{const b=$('#qMarca').value.trim(),m=$('#qModelo').value.trim();if(!b&&!m)return;const f=encodeURIComponent('*'+(m||b)+'*'),campo=m?'modelo':'marca';try{const [qs,rs]=await Promise.all([api(`/rest/v1/cotizaciones?select=id,modelo,total,opciones,creado&${campo}=ilike.${f}&order=id.desc&limit=8`),api(`/rest/v1/reparaciones?select=id,modelo,costo,trabajo_realizado,creado&${campo}=ilike.${f}&order=id.desc&limit=8`)]);
+  $('#qSimilar').innerHTML=[...qs.filter(x=>x.id!==id).map(x=>`COT-${String(x.id).padStart(4,'0')} ${esc(x.modelo||'')}: ${(x.opciones||[]).map(o=>esc(o.nombre)+' $'+o.precio).join(' · ')||'$'+x.total}`),...rs.map(x=>`Orden #${x.id} ${esc(x.modelo||'')}: ${esc(x.trabajo_realizado||'')} $${x.costo}`)].join('<br>')||'Sin coincidencias'}catch{}};
+ $('#qMarca').addEventListener('change',similar);$('#qModelo').addEventListener('change',similar);similar();
+ $('#qOrganize').onclick=async()=>{const text=$('#qDictation').value.trim();if(!text)return toast('Dicta primero la cotización');const b=$('#qOrganize');b.disabled=true;b.textContent='✨ Organizando…';
+  try{const out=await callIA({modo:'cotizacion',texto:text,hoy:new Date().toLocaleDateString('es-MX',{weekday:'long',day:'numeric',month:'long',year:'numeric'})});if(!out)return;
+   if(out.tipo_equipo)$('#qTipo').value=out.tipo_equipo;for(const [i,k] of [['qMarca','marca'],['qModelo','modelo'],['qDesc','descripcion'],['qNotas','notas'],['qEntrega','entrega']])if(out[k])$('#'+i).value=out[k];
+   if(out.vigencia_dias)$('#qVigencia').value=out.vigencia_dias;if(out.anticipo_dicho)$('#qAnticipo').value=Number(out.anticipo||0);if(out.sin_pruebas)$('#qSinPruebas').checked=true;if(out.pedir_contrasena)$('#qContrasena').checked=true;
+   if((out.opciones||[]).length){$('#qOptions').innerHTML='';out.opciones.forEach(o=>addOp({...o,garantia_tipo:o.garantia_tipo||(o.garantia?'otra':'')}))}
+   $('#qDudas').innerHTML=(out.dudas||[]).length?'❓ Revisa: '+out.dudas.map(esc).join(' · '):'';pinta();similar();toast('Cotización organizada: revisa el mensaje')}finally{b.disabled=false;b.textContent='✨ Organizar'}};
+ $('#quoteWhatsAppBtn').onclick=()=>quoteSendWhatsApp(datos());$('#qCopy').onclick=()=>navigator.clipboard.writeText(quoteMessage(datos())).then(()=>toast('Mensaje copiado'));
+ $('#saveQuote').onclick=async()=>{const d=datos(),body={cliente_nombre:d.cliente_nombre,cliente_contacto:d.cliente_contacto,tipo_equipo:d.tipo_equipo,marca:d.marca,modelo:d.modelo,descripcion:d.descripcion,notas:d.notas,vigencia_dias:d.vigencia_dias,conceptos:[],opciones:d.opciones,
+  total:d.opciones.length?Math.min(...d.opciones.map(o=>o.precio)):0,entrega:d.entrega,anticipo:d.anticipo,sin_pruebas:d.sin_pruebas,pedir_contrasena:d.pedir_contrasena,estado:q.estado||'pendiente'};
+  try{if(id)await api('/rest/v1/cotizaciones?id=eq.'+id,{method:'PATCH',body:JSON.stringify(body)});else await api('/rest/v1/cotizaciones',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify(body)});toast('Cotización guardada');tabset('Cotizaciones')}catch(e){alert('No se pudo guardar: '+e.message)}}};
+
 // IMPORTANTE: debe ir al FINAL del archivo, después de todos los wrappers de initTabs
 // (precio, proyectos, impresiones 3D), para que todas las pestañas aparezcan al abrir.
 if(window.Nube?.session)initTabs();
