@@ -104,3 +104,5 @@ body.menu-open .sidebar{display:flex;z-index:60;width:240px;box-shadow:0 0 0 100
 .cot2 .cotPreview{white-space:pre-wrap;font:14px/1.5 system-ui,sans-serif;background:#e7fbe9;color:#111;border-radius:12px;padding:12px;margin:0;max-width:560px}
 .cot2 .cotEdit{margin:12px 0}.cot2 .cotEdit summary{cursor:pointer;font-weight:600;padding:6px 0}.cot2 .cotOp{border:1px solid var(--line,#ddd);border-radius:10px;padding:10px;margin:8px 0;display:flex;flex-direction:column;gap:6px}.cot2 .cotOp .oRemove{align-self:flex-start}
 .cot2 .chk{display:flex;gap:8px;align-items:center;margin:6px 0;font-weight:500}.cot2 .chk input{width:auto}.cot2 .hidden{display:none}
+.theme-toggle{white-space:nowrap}.theme-toggle input{width:auto!important;flex:0 0 auto;margin:0}
+.top-actions .primary{white-space:nowrap;flex:0 0 auto}
