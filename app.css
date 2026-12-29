@@ -106,3 +106,27 @@ body.menu-open .sidebar{display:flex;z-index:60;width:240px;box-shadow:0 0 0 100
 .cot2 .chk{display:flex;gap:8px;align-items:center;margin:6px 0;font-weight:500}.cot2 .chk input{width:auto}.cot2 .hidden{display:none}
 .theme-toggle{white-space:nowrap}.theme-toggle input{width:auto!important;flex:0 0 auto;margin:0}
 .top-actions .primary{white-space:nowrap;flex:0 0 auto}
+/* Tanda 2: Inicio "mi día" */
+.dia-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}.dia-head h2{margin:0}.dia-head p{margin:2px 0 0}
+.dia-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px}.dia-actions button{width:auto}
+.dia-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-top:14px}.dia-grid h3{margin-top:0}
+.dia-row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:9px 2px;border-radius:0;color:inherit;cursor:pointer}.dia-row:last-child{border-bottom:0}.dia-row:hover{background:var(--accent-soft,#f3efff)}
+.dia-main{flex:1;min-width:0;display:flex;flex-direction:column}.dia-main small{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dia-side{display:flex;flex-direction:column;align-items:flex-end;gap:3px;white-space:nowrap}.dia-side small{color:var(--muted)}.dia-big{font-size:30px;font-weight:700;margin:4px 0}
+.link-btn{background:none;border:0;color:var(--accent);padding:6px 0;width:auto;cursor:pointer}
+/* Órdenes: un solo filtro de estado (las pastillas) y un solo botón de nueva orden */
+#filter{display:none}.orders-head .row.space>.primary{display:none}
+/* Menú del celular */
+.nav-ico{display:block;font-size:18px;line-height:1.1}
+.mas-sheet{position:fixed;inset:0;background:#0006;z-index:20;display:flex;align-items:flex-end}.mas-sheet.hidden{display:none}
+.mas-panel{background:var(--surface);width:100%;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px;max-height:75vh;overflow:auto}.mas-panel button{text-align:left;padding:12px;font-size:16px}.mas-panel button.active{border-color:var(--accent);color:var(--accent);font-weight:700}
+@media(max-width:767px){.top-actions>.primary,.dia-actions>.primary{display:none}.mobile-nav .tab{flex:1;padding:6px 2px}}
+@media(min-width:768px){.fab{display:none!important}}
+/* Tanda 3: orden y clientes */
+.orden-resumen{margin-bottom:14px}.orden-resumen h3{margin:0}.res-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 16px;margin-top:10px}.res-grid small{display:block;color:var(--muted);font-size:12px}.res-grid .res-wide{grid-column:1/-1}
+.wa-btn{display:inline-block;margin-top:4px;padding:5px 10px;border-radius:8px;background:#25d366;color:#fff!important;text-decoration:none;font-size:13px;font-weight:600}
+.pleg-title{cursor:pointer;user-select:none}.pleg-title::after{content:' ▾';color:var(--muted);font-size:.85em}.plegada .pleg-title::after{content:' ▸'}
+section.panel.plegada>*:not(.pleg-title):not(.row:has(>.pleg-title)){display:none!important}
+.cli-card{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.cli-info{display:flex;flex-direction:column;gap:2px;min-width:0}.cli-info small{color:var(--muted)}.cli-actions{gap:6px}.cli-actions button,.cli-actions a{width:auto}.cli-edit{width:100%}
+.search-label{display:block;margin-top:12px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
