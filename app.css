@@ -132,3 +132,5 @@ section.panel.plegada>*:not(.pleg-title):not(.row:has(>.pleg-title)){display:non
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .costo-res{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin-top:10px;padding:10px;border-radius:10px;background:var(--accent-soft,#f3efff)}.costo-res small{display:block;color:var(--muted);font-size:12px}.costo-res b{font-size:18px}
 .pos{color:#15803d}.neg{color:#dc2626}
+.toast.show{pointer-events:auto;cursor:pointer;max-width:min(520px,calc(100vw - 40px))}.toast.toast-error{background:#b91c1c}
+@media(max-width:767px){.toast{left:12px;right:12px;bottom:76px}}

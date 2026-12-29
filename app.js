@@ -627,6 +627,14 @@ const _ordenResumenCostos=ordenResumen;ordenResumen=function(){_ordenResumenCost
  const g=box.querySelector('.res-grid');g.insertAdjacentHTML('beforeend',`<div><small>Mi costo</small><b>$${mio.toFixed(2)}</b></div><div><small>Ganancia</small><b class="${n(detail.costo)-mio<0?'neg':'pos'}">$${(n(detail.costo)-mio).toFixed(2)}</b></div>`)};
 const _formRepCostos=formRep;formRep=function(){const r=_formRepCostos.apply(this,arguments);const go=()=>{const ab=$('#costosBox');ordenCostos();if(!ab&&$('#costosBox')&&$('#costosBox').dataset.plegable===undefined&&editing)$('#costosBox').classList.remove('plegada')};Promise.resolve(r).then(()=>{go();setTimeout(go,300)});return r};
 
+// ===== Mensajes unificados: todo sale como aviso abajo (rojo si es un problema), sin ventanas que bloquean =====
+const _toastBase=toast;toast=function(message,tipo){_toastBase(message);const t=$('#toast');if(!t)return;const err=tipo==='error'||(tipo==null&&/^(⚠️|❌)|no se pudo|error|fall[óo]|inválid|no hay |falta/i.test(String(message)));
+ t.classList.toggle('toast-error',err);clearTimeout(t._timer);t._timer=setTimeout(()=>t.classList.remove('show'),err?9000:4500);t.onclick=()=>t.classList.remove('show')};
+window.alert=m=>toast(String(m??''));
+// ===== Indicadores de carga en Órdenes y Estadísticas =====
+const _listRepCarga=listRep;listRep=async function(v){const p=_listRepCarga(v);const it=$('#items');if(it&&!it.innerHTML.trim())it.innerHTML='<p class="muted">Cargando órdenes…</p>';return p};
+const _showStatsCarga=showStats;showStats=async function(v){v.innerHTML='<section class="panel muted">Cargando estadísticas…</section>';return _showStatsCarga(v)};
+
 // IMPORTANTE: debe ir al FINAL del archivo, después de todos los wrappers de initTabs
 // (precio, proyectos, impresiones 3D), para que todas las pestañas aparezcan al abrir.
 if(window.Nube?.session)initTabs();
