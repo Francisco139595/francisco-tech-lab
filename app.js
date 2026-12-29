@@ -292,7 +292,7 @@ ov.onclick=e=>{let b=e.target.closest('button');if(e.target===ov||b?.dataset.x!=
 if(b.dataset.v){st[b.closest('.pmRow').dataset.k]=b.dataset.v;paint()}
 else if(b.dataset.all){items.forEach(k=>st[k]=b.dataset.all);paint()}
 else if(b.dataset.off!==undefined){items.forEach(k=>st[k]=k==='Enciende'?'bad':'np');paint();let o=ov.querySelector('.pmObs');if(!o.value.trim())o.value='El equipo llegó apagado / no enciende: no se pudieron verificar sus funciones al recibirlo.'}
-else if(b.dataset.save!==undefined){let d2=pruebaData();d2[fase]={fecha:new Date().toISOString(),tipo:t,items:{...st},obs:ov.querySelector('.pmObs').value.trim()};pruebaSave(d2);ov.remove();toast('Prueba de '+fase+' guardada. Recuerda Guardar la orden.')}};
+else if(b.dataset.save!==undefined){let d2=pruebaData();d2[fase]={fecha:new Date().toISOString(),tipo:t,items:{...st},obs:ov.querySelector('.pmObs').value.trim()};pruebaSave(d2);ov.remove();pruebaGuardarYa(fase)}};
 
 let telTimer=null,telCaps={};const telSt=ov.querySelector('.telSt');
 const telAplicar=d=>{let m=pruebaMapTelefono(d,items),n=0;for(const [k,v] of Object.entries(m)){st[k]=v;n++}paint();let nc=Object.keys(telCaps).length;telSt.textContent=(d.terminada?`✅ El equipo terminó (${n} resultados): revisa y guarda`:`📡 Recibidos ${n} resultados… sigue probando en el equipo`)+(nc?` · 📸 ${nc} captura(s) de evidencia (se guardan al guardar la orden)`:'')};
@@ -579,7 +579,7 @@ const _formRepNombre=formRep;formRep=function(){const r=_formRepNombre.apply(thi
 function waLink(tel){let p=String(tel||'').replace(/\D/g,'');if(p.length===10)p='52'+p;return p.length>=11?'https://wa.me/'+p:''}
 function ordenPlegable(){const form=$('#repForm');if(!form)return;const nueva=!editing;
  document.querySelectorAll('.order-editor section.panel').forEach(sec=>{const h=sec.querySelector(':scope > h3, :scope > h2, :scope > .row > h3');if(!h||sec.dataset.plegable)return;sec.dataset.plegable='1';h.classList.add('pleg-title');h.setAttribute('role','button');h.tabIndex=0;
-  const t=h.textContent.trim(),abierta=nueva?/Asistente|Cliente|Tipo de equipo|Falla/.test(t):(/Falla|Fotos|Pruebas/.test(t)||!!sec.querySelector('[name=estado]'));
+  const t=h.textContent.trim(),abierta=nueva?/Asistente|Cliente|Tipo de equipo|Falla|costo/.test(t):(/Falla|Fotos|Pruebas|costo/.test(t)||!!sec.querySelector('[name=estado]'));
   if(!abierta)sec.classList.add('plegada');const tg=()=>sec.classList.toggle('plegada');h.onclick=e=>{if(e.target.closest('button,a,input,select'))return;tg()};h.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tg()}}})}
 function ordenResumen(){if(!editing||!detail||detail.id!==editing||$('#ordenResumen'))return;const d=detail,ed=$('.order-editor');if(!ed)return;const resta=Number(d.costo||0)-Number(d.anticipo||0),wa=waLink(d.cliente_telefono);
  const box=document.createElement('section');box.id='ordenResumen';box.className='panel orden-resumen';box.dataset.plegable='1';
@@ -604,6 +604,28 @@ async function editarCliente(id){const card=document.querySelector(`.cli-card[da
  card.innerHTML=`<form class="grid cli-edit"><label>Nombre<input name="nombre" required value="${esc(c.nombre||'')}"></label><label>Teléfono / WhatsApp<input name="telefono" value="${esc(c.telefono||'')}"></label><label>Correo<input name="email" type="email" value="${esc(c.email||'')}"></label><label>Notas<input name="notas" value="${esc(c.notas||'')}"></label><div class="row"><button class="primary">Guardar</button><button type="button" onclick="_cliLoad()">Cancelar</button></div></form>`;
  card.querySelector('form').onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.currentTarget));try{await api('/api/clientes/'+id,{method:'PUT',body:JSON.stringify(d)});toast('Cliente actualizado');_cliLoad()}catch(x){toast('No se pudo guardar: '+x.message)}}}
 async function verOrdenesCliente(id){let c;try{c=await api('/api/clientes/'+id)}catch{return}tabset('Ordenes');setTimeout(()=>{const s=$('#search');if(s){s.value=c.nombre||'';s.dispatchEvent(new Event('input'))}},350)}
+
+// ===== Prueba de ingreso/entrega: se guarda en la orden en el momento (resultados y capturas), sin esperar a "Guardar" =====
+async function pruebaGuardarYa(fase){const id=(typeof editing!=='undefined'&&editing)||null,val=pruebaInput()?.value||'';
+ if(!id){toast(`Prueba de ${fase} lista. Se guardará cuando guardes la orden nueva.`);return}
+ try{const cur=await api('/api/reparaciones/'+id),detalles={...(cur.detalles||{}),pruebas:val};await api('/api/reparaciones/'+id,{method:'PUT',body:JSON.stringify({detalles})});
+  if(detail&&detail.id===id)detail.detalles=detalles;const n=pruebaCola.length;await pruebaSubirCola(id);
+  toast(`✅ Prueba de ${fase} guardada en la orden${n?` con ${n} captura${n===1?'':'s'}`:''}.`);if(n)try{await openDetail(id)}catch{}}
+ catch(e){toast(`⚠️ La prueba de ${fase} no se pudo guardar todavía (${e.message}). Toca "Guardar" en la orden.`)}}
+// ===== Mi costo, precio cobrado y ganancia por orden (se guarda en detalles.tecnico) =====
+function ordenCostos(){const f=$('#repForm');if(!f||$('#costosBox'))return;const falla=[...document.querySelectorAll('.order-editor section.panel')].find(s=>/Falla/.test(s.querySelector('h3,h2')?.textContent||''));if(!falla)return;
+ const tec=(detail&&editing&&detail.id===editing?detail.detalles?.tecnico:null)||{},num=x=>Number(String(x??'').replace(/[$,\s]/g,''))||0;
+ const box=document.createElement('section');box.id='costosBox';box.className='panel';
+ box.innerHTML=`<h3>💰 Mi costo y ganancia</h3><div class="grid"><label>Piezas (lo que te costaron)<input type="number" min="0" step="1" id="cPieza" value="${num(f.elements.tec_costo_pieza?.value||tec.costo_pieza)||''}" placeholder="0"></label><label>Insumos (pegamento, mica, etc.)<input type="number" min="0" step="1" name="tec_costo_insumos" value="${num(tec.costo_insumos)||''}" placeholder="0"></label><label>Otros gastos<input type="number" min="0" step="1" name="tec_costo_otros" value="${num(tec.costo_otros)||''}" placeholder="0"></label><label>¿Qué gastos?<input name="tec_costo_otros_desc" value="${esc(tec.costo_otros_desc||'')}" placeholder="Ej.: renta de herramienta, envío"></label></div>
+ <input type="hidden" name="tec_mi_costo"><input type="hidden" name="tec_ganancia"><div class="costo-res"><div><small>Mi costo</small><b id="cMio">$0</b></div><div><small>Precio cobrado</small><b id="cPrecio">$0</b></div><div><small>Ganancia</small><b id="cGan">$0</b></div><div><small>Anticipo</small><b id="cAnt">$0</b></div><div><small>Por cobrar</small><b id="cResta">$0</b></div></div>`;
+ falla.after(box);const m=n=>'$'+n.toLocaleString('es-MX',{maximumFractionDigits:2});
+ const calc=()=>{const pieza=num($('#cPieza').value);if(f.elements.tec_costo_pieza)f.elements.tec_costo_pieza.value=pieza||'';const mio=pieza+num(f.elements.tec_costo_insumos.value)+num(f.elements.tec_costo_otros.value),precio=num(f.elements.costo?.value),ant=num(f.elements.anticipo?.value),gan=precio-mio;
+  f.elements.tec_mi_costo.value=mio;f.elements.tec_ganancia.value=gan;$('#cMio').textContent=m(mio);$('#cPrecio').textContent=m(precio);$('#cGan').textContent=m(gan);$('#cGan').className=gan<0?'neg':'pos';$('#cAnt').textContent=m(ant);$('#cResta').textContent=m(Math.max(0,precio-ant))};
+ if(!f.elements.tec_costo_pieza){const h=document.createElement('input');h.type='hidden';h.name='tec_costo_pieza';box.append(h)}
+ f.addEventListener('input',e=>{if(e.target.name==='tec_costo_pieza'&&e.target.id!=='cPieza')$('#cPieza').value=e.target.value;calc()});calc()}
+const _ordenResumenCostos=ordenResumen;ordenResumen=function(){_ordenResumenCostos();const box=$('#ordenResumen');if(!box||box.dataset.costos||!detail)return;box.dataset.costos='1';const t=detail.detalles?.tecnico||{},n=x=>Number(String(x??'').replace(/[$,\s]/g,''))||0,mio=n(t.costo_pieza)+n(t.costo_insumos)+n(t.costo_otros);if(!mio&&!t.ganancia)return;
+ const g=box.querySelector('.res-grid');g.insertAdjacentHTML('beforeend',`<div><small>Mi costo</small><b>$${mio.toFixed(2)}</b></div><div><small>Ganancia</small><b class="${n(detail.costo)-mio<0?'neg':'pos'}">$${(n(detail.costo)-mio).toFixed(2)}</b></div>`)};
+const _formRepCostos=formRep;formRep=function(){const r=_formRepCostos.apply(this,arguments);const go=()=>{const ab=$('#costosBox');ordenCostos();if(!ab&&$('#costosBox')&&$('#costosBox').dataset.plegable===undefined&&editing)$('#costosBox').classList.remove('plegada')};Promise.resolve(r).then(()=>{go();setTimeout(go,300)});return r};
 
 // IMPORTANTE: debe ir al FINAL del archivo, después de todos los wrappers de initTabs
 // (precio, proyectos, impresiones 3D), para que todas las pestañas aparezcan al abrir.

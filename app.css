@@ -130,3 +130,5 @@ section.panel.plegada>*:not(.pleg-title):not(.row:has(>.pleg-title)){display:non
 .cli-card{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.cli-info{display:flex;flex-direction:column;gap:2px;min-width:0}.cli-info small{color:var(--muted)}.cli-actions{gap:6px}.cli-actions button,.cli-actions a{width:auto}.cli-edit{width:100%}
 .search-label{display:block;margin-top:12px}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.costo-res{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin-top:10px;padding:10px;border-radius:10px;background:var(--accent-soft,#f3efff)}.costo-res small{display:block;color:var(--muted);font-size:12px}.costo-res b{font-size:18px}
+.pos{color:#15803d}.neg{color:#dc2626}
