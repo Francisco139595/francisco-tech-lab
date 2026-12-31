@@ -137,3 +137,15 @@ section.panel.plegada>*:not(.pleg-title):not(.row:has(>.pleg-title)){display:non
 
 .photos .analyze-photo{display:none!important}
 @media(max-width:767px){.home-order{min-width:0}.fab{bottom:calc(138px + env(safe-area-inset-bottom))}#pruebaOffer,#imeiOffer{left:12px;right:12px;bottom:calc(154px + env(safe-area-inset-bottom));transform:none;max-width:none;max-height:32vh;overflow:auto}.toast{bottom:calc(76px + env(safe-area-inset-bottom));z-index:10000}.mobile-nav{z-index:7}.order-editor-head{position:static}}
+/* Inicio y gráficas adaptables */
+.home-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}.home-kpis .kpi{min-height:112px;padding:13px}.home-kpis .kpi b{font-size:clamp(19px,5vw,26px);overflow-wrap:anywhere}.home-charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.home-charts>.panel{min-width:0;margin:0}.home-donut-wrap{display:flex;align-items:center;gap:8px;min-width:0}.home-donut{width:min(44%,140px);flex:none;overflow:visible}.home-donut circle{stroke-dasharray:0 264}.home-donut .chart-legend{flex:1;min-width:0}.home-donut text{pointer-events:none}.income-tip{font-size:12px;color:var(--muted);min-height:20px}.income-chart{height:150px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;align-items:stretch;border-bottom:1px solid var(--line)}.income-col{display:flex;min-width:0;flex-direction:column;justify-content:flex-end;align-items:center;gap:5px;padding:2px;border:0;background:none;color:var(--muted);font-size:11px}.income-track{display:flex;align-items:flex-end;justify-content:center;width:100%;height:120px}.income-bar{display:block;width:min(26px,75%);min-height:2px;max-height:100%;background:var(--accent);border-radius:5px 5px 0 0}.dia-grid{grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))}.income-col:focus-visible,.income-col:hover{outline:2px solid var(--accent);outline-offset:1px}
+@media(max-width:767px){.home-charts{grid-template-columns:minmax(0,1fr)}.home-donut-wrap{justify-content:center}.home-donut{width:38%}.home-charts .chart-legend{display:flex}.home-charts .chart-legend span{font-size:10px}.income-chart{gap:2px}.income-col{font-size:10px}.dia-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.dia-actions button{min-width:0;padding:9px 6px}.usb-indicator{display:none!important}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+body.sin-puente .tab[onclick*="Dispositivos ADB"],body.sin-puente .usb-indicator{display:none!important}
+
+/* Dona: gráfica arriba, leyenda abajo */
+.home-donut-wrap{flex-direction:column;align-items:center}
+.home-donut-wrap .home-donut{width:170px;height:170px}
+.home-donut-wrap .chart-legend{display:flex;flex:none;flex-wrap:wrap;justify-content:center;width:100%}
+.home-donut-wrap .chart-legend span{white-space:nowrap}
+@media(max-width:767px){.dia-actions{grid-template-columns:repeat(3,minmax(0,1fr))}}
