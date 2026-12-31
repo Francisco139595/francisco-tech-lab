@@ -149,3 +149,25 @@ body.sin-puente .tab[onclick*="Dispositivos ADB"],body.sin-puente .usb-indicator
 .home-donut-wrap .chart-legend{display:flex;flex:none;flex-wrap:wrap;justify-content:center;width:100%}
 .home-donut-wrap .chart-legend span{white-space:nowrap}
 @media(max-width:767px){.dia-actions{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* Capa de pestañas de orden y navegación lateral */
+.order-tabs{position:sticky;top:56px;z-index:2;display:flex;gap:6px;overflow-x:auto;padding:8px;margin:0 0 12px;background:var(--surface);border:1px solid var(--line);border-radius:12px;scrollbar-width:thin}
+.order-tabs button{flex:1 0 auto;width:auto;white-space:nowrap;background:transparent;color:var(--muted);border:1px solid transparent;padding:9px 12px}
+.order-tabs button.active{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:700}
+.order-tab-hidden{display:none!important}
+.order-more-toggle{width:auto;margin:0 0 12px;background:var(--soft);color:var(--text);border:1px solid var(--line)}
+.desktop-more{display:grid;gap:4px}
+.desktop-more-button{width:100%;border:0;background:transparent;color:var(--muted);text-align:left;padding:11px 13px;display:flex;justify-content:space-between}
+.desktop-more-list{display:none;gap:4px;padding-left:8px}
+.desktop-more.open .desktop-more-list{display:grid}
+.desktop-more .tab.active,.desktop-more-button.active{background:var(--soft);color:var(--accent);font-weight:700}
+@media(max-width:767px){.order-tabs{top:0}.order-tabs button{padding:8px 10px}.editor-left{display:contents}.order-editor .editor-columns{display:block}.order-editor #repForm{display:flex;flex-direction:column}.order-editor #repForm>.order-tabs{order:-2}.order-editor #repForm>.order-more-toggle{order:-1}}
+.order-editor .editor-columns{display:block}
+.order-editor .editor-columns>*{width:100%;min-width:0}
+.order-tabs[hidden],.order-more-toggle[hidden]{display:none}
+@media(max-width:767px){.order-tabs{display:grid;grid-template-columns:1fr 1fr;overflow:visible;position:static}.order-tabs button{font-size:13px;white-space:normal}}
+/* Inicio: avisos antes que las gráficas */
+#diaBody{display:flex;flex-direction:column}
+#diaBody>.home-charts{order:2;margin-top:12px}
+#diaBody>.dia-grid{order:1}
+#diaBody>.dia-grid+.dia-grid{margin-top:12px}
