@@ -629,7 +629,7 @@ body{background-color:var(--bg);background-image:linear-gradient(#20e0c20c 1px,t
       paintStage(path[k]);
       var last = k === path.length - 1;
       btn.textContent = last ? 'Ver de nuevo' : 'Saltar';
-      if (!last) { k++; journeyTimer = setTimeout(tick, 1800); } else journeyTimer = null;
+      if (!last) { k++; journeyTimer = setTimeout(tick, 3400); } else journeyTimer = null;
     })();
   }
   function startJourney(d) {
