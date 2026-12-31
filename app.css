@@ -116,6 +116,8 @@ body.menu-open .sidebar{display:flex;z-index:60;width:240px;box-shadow:0 0 0 100
 .link-btn{background:none;border:0;color:var(--accent);padding:6px 0;width:auto;cursor:pointer}
 /* Órdenes: un solo filtro de estado (las pastillas) y un solo botón de nueva orden */
 #filter{display:none}.orders-head .row.space>.primary{display:none}
+.order-row{grid-template-columns:48px minmax(0,1fr) minmax(0,1fr) auto auto;grid-template-areas:"id who fault bal bal" "id date date state wa";gap:8px 12px}.order-row>.order-id{grid-area:id}.order-row>span:nth-child(2){grid-area:who}.order-row>.order-fault{grid-area:fault}.order-row>.badge{display:none}.order-row>span:nth-child(5){grid-area:bal;justify-self:end}.order-row>span:nth-child(6){grid-area:date}.order-row>.inline-state{grid-area:state;width:auto}.order-row>.inline-wa{grid-area:wa}.inline-state,.inline-wa{position:relative;z-index:1;min-width:100px}.top-state{display:inline-flex;align-items:center;gap:8px}.duplicate-state-hidden{display:none!important}.order-editor-head{z-index:8}.warranty-badge:empty{display:none}
+@media(max-width:767px){.order-row{grid-template-columns:40px minmax(0,1fr) auto;grid-template-areas:"id who who" "id bal bal" "id state wa"}.order-row>.order-fault,.order-row>span:nth-child(6){display:none}.order-row>span:nth-child(5){justify-self:start}.order-row>.inline-state{min-width:0;width:100%}.inline-wa{padding:7px 8px}.order-editor-head{top:102px}}
 /* Menú del celular */
 .nav-ico{display:block;font-size:18px;line-height:1.1}
 .mas-sheet{position:fixed;inset:0;background:#0006;z-index:20;display:flex;align-items:flex-end}.mas-sheet.hidden{display:none}
@@ -171,3 +173,4 @@ body.sin-puente .tab[onclick*="Dispositivos ADB"],body.sin-puente .usb-indicator
 #diaBody>.home-charts{order:2;margin-top:12px}
 #diaBody>.dia-grid{order:1}
 #diaBody>.dia-grid+.dia-grid{margin-top:12px}
+.order-editor>.ai-assistant h3{cursor:pointer;margin:0}.order-editor>.ai-assistant h3::after{content:" ▾";opacity:.6}.order-editor>.ai-abierto h3{margin-bottom:8px}.order-editor>.ai-abierto h3::after{content:" ▴"}.order-editor>.ai-assistant:not(.ai-abierto)>:not(h3){display:none!important}

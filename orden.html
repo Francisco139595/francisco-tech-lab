@@ -1,15 +1,712 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#15243b"><title>Seguimiento de reparación · Francisco Tech Lab</title><script src="./config.js?v=17"></script>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#14243d">
+<title>Seguimiento de reparación · Francisco Tech Lab</title>
+<script src="./config.js?v=17"></script>
 <style>
-:root{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#162338;background:#f3f6fa;font-synthesis:none}*{box-sizing:border-box}body{margin:0}.wrap{max-width:760px;margin:auto;padding:22px 16px 50px}.brand{font-weight:800;font-size:18px;letter-spacing:.01em;color:#182a45}.hero,.card{background:white;border:1px solid #e2e8f0;border-radius:20px;padding:22px;margin-top:18px;box-shadow:0 8px 28px #182a4509}.hero{background:linear-gradient(135deg,#14243d,#244a76);color:white}.eyebrow{opacity:.75;font-size:13px}.hero h1{font-size:27px;margin:7px 0}.status{font-size:17px;font-weight:700;margin:18px 0 12px}.progress{display:flex;gap:5px}.step{height:6px;border-radius:9px;background:#ffffff40;flex:1}.step.done{background:#65d6a4}.steps-label{display:flex;gap:5px;font-size:11px;opacity:.85;margin-top:7px;line-height:1.25}.steps-label span{flex:1;text-align:center}.steps-label span.cur{opacity:1;font-weight:700}.steps-label span:not(.cur){opacity:.75}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px}.label{font-size:12px;color:#718096}.value{font-size:15px;margin-top:4px;overflow-wrap:anywhere}.money{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eef1f5}.money:last-child{border:0}.gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.gallery img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;cursor:zoom-in;background:#eef2f7}.empty{color:#65748b;font-size:14px}.notice{text-align:center;padding:70px 18px}.notice h1{font-size:22px}.small{font-size:13px;color:#68768b;line-height:1.6}dialog{border:0;border-radius:16px;padding:8px;max-width:95vw;max-height:92vh}dialog img{display:block;max-width:90vw;max-height:86vh}.hidden{display:none}@media(max-width:520px){.wrap{padding:16px 12px 35px}.hero,.card{padding:18px;border-radius:17px}.hero h1{font-size:23px}.grid{gap:14px}.steps-label{font-size:11px}}
-.pt{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}.pt th,.pt td{padding:7px 6px;border-bottom:1px solid #e2e8f0;text-align:left}.pt .ok{color:#15803d}.pt .bad{color:#b91c1c}.pt .np{color:#92400e}.pt .na{color:#64748b}.firma{margin-top:14px}.firma img{width:100%;max-width:340px;background:#fff;border:1px solid #e2e8f0;border-radius:10px;display:block}.firma pre{white-space:pre-wrap;font-family:inherit;font-size:13px;color:#475569;margin:6px 0 0}.conf{margin-top:16px;padding:14px;border-radius:14px;background:#f5f3ff;border:1px solid #ddd6fe}.conf.done{background:#f0fdf4;border-color:#bbf7d0;color:#166534;font-weight:600}.conf button{margin-top:10px;width:100%;padding:13px;border:0;border-radius:12px;background:#6d28d9;color:#fff;font-size:16px;font-weight:700;cursor:pointer}.conf button:disabled{opacity:.6}
-</style></head><body><main class="wrap"><div class="brand">✦ Francisco Tech Lab</div><div id="content"><section class="card">Cargando el seguimiento…</section></div></main><dialog id="viewer"><button type="button" id="closeViewer" aria-label="Cerrar foto" style="position:fixed;top:12px;right:12px;z-index:2;border:0;border-radius:99px;padding:10px 14px;background:#162338;color:#fff;font-size:18px">✕ Cerrar</button><img alt="Foto ampliada" id="bigPhoto"></dialog>
+:root{
+  --bg:#f1f5f9;
+  --surface:#ffffff;
+  --surface-subtle:#f8fafc;
+  --border:#e2e8f0;
+  --navy-900:#14243d;
+  --navy-700:#244a76;
+  --primary:#1e3a63;
+  --primary-hover:#14243d;
+  --text:#0f172a;
+  --text-secondary:#334155;
+  --text-muted:#64748b;
+  --ok:#15803d;
+  --ok-bg:#f0fdf4;
+  --ok-border:#bbf7d0;
+  --warn:#b45309;
+  --warn-bg:#fffbeb;
+  --warn-border:#fde68a;
+  --bad:#b91c1c;
+  --bad-bg:#fef2f2;
+  --bad-border:#fecaca;
+  --info:#1d4ed8;
+  --info-bg:#eff6ff;
+  --info-border:#bfdbfe;
+  --step-done:#34d399;
+  --step-warn:#fbbf24;
+  font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+  color:var(--text);
+  background:var(--bg);
+  font-synthesis:none;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased}
+.wrap{max-width:760px;margin:0 auto;padding:18px 14px 48px}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{font-weight:800;font-size:17px;letter-spacing:.01em;color:var(--navy-900);display:flex;align-items:center;gap:6px}
+.refresh-btn{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--navy-900);font:600 13px/1 inherit;cursor:pointer;box-shadow:0 2px 6px rgba(15,23,42,.05);transition:background .15s,border-color .15s,opacity .15s}
+.refresh-btn:hover{background:var(--surface-subtle);border-color:#cbd5e1}
+.refresh-btn:disabled{opacity:.65;cursor:wait}
+.refresh-btn svg{width:15px;height:15px;flex:none}
+.refresh-btn.loading svg{animation:spin .8s linear infinite}
+.refresh-msg{font-size:12px;color:var(--text-muted);text-align:right;margin-top:6px;min-height:0}
+.refresh-msg.err{color:var(--bad)}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.hero,.card{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:22px;margin-top:16px;box-shadow:0 8px 28px rgba(20,36,61,.05)}
+.hero{background:linear-gradient(135deg,var(--navy-900),var(--navy-700));border-color:transparent;color:#fff}
+.hero.cancelled{background:linear-gradient(135deg,#273244,#475569)}
+.eyebrow{opacity:.82;font-size:13px;font-weight:500}
+.hero h1{font-size:26px;line-height:1.2;margin:6px 0 0;letter-spacing:-.015em}
+
+.status-row{display:flex;align-items:center;gap:8px;margin-top:16px;flex-wrap:wrap}
+.status-pill{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;font-size:14px;font-weight:700;background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.22)}
+.status-pill svg{width:16px;height:16px;flex:none}
+.status-pill.is-done{background:rgba(52,211,153,.2);border-color:rgba(52,211,153,.45);color:#d1fae5}
+.status-pill.is-warn{background:rgba(251,191,36,.22);border-color:rgba(251,191,36,.55);color:#fef3c7}
+.status-pill.is-bad{background:rgba(248,113,113,.22);border-color:rgba(248,113,113,.5);color:#fee2e2}
+
+.stepper{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin-top:20px;position:relative}
+.st-item{display:flex;flex-direction:column;align-items:center;text-align:center;position:relative;padding:0;min-width:0}
+.st-item::before,.st-item::after{content:"";position:absolute;top:15px;height:3px;width:50%;background:rgba(255,255,255,.24);z-index:0}
+.st-item::before{left:0}
+.st-item::after{right:0}
+.st-item:first-child::before,.st-item:last-child::after{display:none}
+.st-item.line-l-done::before{background:var(--step-done)}
+.st-item.line-r-done::after{background:var(--step-done)}
+.st-item.line-l-warn::before{background:var(--step-warn)}
+.st-item.line-r-warn::after{background:var(--step-warn)}
+.st-dot{width:32px;height:32px;border-radius:999px;display:flex;align-items:center;justify-content:center;position:relative;z-index:1;background:#1d3557;border:2px solid rgba(255,255,255,.32);color:rgba(255,255,255,.65);transition:transform .2s}
+.st-dot svg{width:15px;height:15px}
+.st-item.done .st-dot{background:var(--step-done);border-color:var(--step-done);color:#063421}
+.st-item.cur .st-dot{background:#fff;border-color:#fff;color:var(--navy-900);box-shadow:0 0 0 4px rgba(255,255,255,.22)}
+.st-item.warn .st-dot{background:var(--step-warn);border-color:#fef3c7;color:#451a03;box-shadow:0 0 0 4px rgba(251,191,36,.28)}
+.st-lbl{font-size:clamp(9px,2.7vw,11px);line-height:1.25;margin-top:7px;color:rgba(255,255,255,.72);}
+@media(max-width:420px){.st-lbl{letter-spacing:-.02em}}
+.st-item.done .st-lbl,.st-item.cur .st-lbl,.st-item.warn .st-lbl{color:#fff;font-weight:700}
+.st-sub{display:inline-block;margin-top:3px;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:700;background:rgba(251,191,36,.24);color:#fef3c7}
+
+.next-box{margin-top:18px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.11);border:1px solid rgba(255,255,255,.16)}
+.next-tag{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;opacity:.8;display:block;margin-bottom:4px}
+.next-box p{margin:0;font-size:14px;line-height:1.45;color:#fff}
+
+.card h2{margin:0 0 14px;font-size:17px;font-weight:700;color:var(--text);letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
+.card h3{margin:0;font-size:14px;font-weight:700;color:var(--text-secondary)}
+.grid{display:grid;grid-template-columns:1fr;gap:14px}
+.field{padding-bottom:12px;border-bottom:1px solid var(--border)}
+.field:last-child{padding-bottom:0;border-bottom:0}
+.label{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--text-muted)}
+.value{font-size:15px;color:var(--text);line-height:1.45;margin-top:4px;overflow-wrap:anywhere}
+
+.warranty{margin-top:16px;padding:13px 14px;border-radius:14px;border:1px solid var(--info-border);background:var(--info-bg);display:flex;align-items:flex-start;gap:10px}
+.warranty.ok{background:var(--ok-bg);border-color:var(--ok-border)}
+.warranty.expired{background:var(--surface-subtle);border-color:var(--border)}
+.warranty svg{width:20px;height:20px;flex:none;margin-top:1px;color:var(--info)}
+.warranty.ok svg{color:var(--ok)}
+.warranty.expired svg{color:var(--text-muted)}
+.warranty-title{font-size:13px;font-weight:700;color:var(--text)}
+.warranty-text{font-size:14px;color:var(--text-secondary);margin-top:2px;line-height:1.4}
+
+.small{font-size:13px;color:var(--text-muted);line-height:1.55;margin:0}
+.meta-list{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
+
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 12px}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border-radius:999px;font-size:13px;font-weight:700;border:1px solid transparent}
+.chip.ok{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-border)}
+.chip.bad{background:var(--bad-bg);color:var(--bad);border-color:var(--bad-border)}
+.chip.bad.zero{background:var(--surface-subtle);color:var(--text-muted);border-color:var(--border);font-weight:600}
+.chip.rep{background:var(--info-bg);color:var(--info);border-color:var(--info-border)}
+.chip.np{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-border)}
+
+.pt-details{border:1px solid var(--border);border-radius:14px;background:var(--surface-subtle);overflow:hidden}
+.pt-details summary{list-style:none;cursor:pointer;padding:12px 14px;font-size:14px;font-weight:600;color:var(--navy-900);display:flex;align-items:center;justify-content:space-between;gap:8px;user-select:none}
+.pt-details summary::-webkit-details-marker{display:none}
+.pt-details summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--text-muted);border-bottom:2px solid var(--text-muted);transform:rotate(45deg);transition:transform .2s;margin-right:4px;flex:none}
+.pt-details[open] summary::after{transform:rotate(-135deg);margin-top:4px}
+.pt-details[open] summary{border-bottom:1px solid var(--border);background:var(--surface)}
+.pt-wrap{overflow-x:auto;background:var(--surface)}
+.pt{width:100%;border-collapse:collapse;font-size:14px}
+.pt th,.pt td{padding:9px 10px;border-bottom:1px solid var(--border);text-align:left;vertical-align:middle}
+.pt tr:last-child td{border-bottom:0}
+.pt th{font-size:12px;font-weight:700;color:var(--text-muted);background:var(--surface-subtle)}
+.pt .ok{color:var(--ok);font-weight:600}
+.pt .bad{color:var(--bad);font-weight:600}
+.pt .np{color:var(--warn);font-weight:600}
+.pt .na{color:var(--text-muted)}
+.tag-rep{display:inline-block;margin-left:5px;padding:1px 6px;border-radius:999px;font-size:11px;font-weight:700;background:var(--info-bg);color:var(--info);border:1px solid var(--info-border);vertical-align:middle}
+
+.firma{margin-top:16px;padding-top:14px;border-top:1px solid var(--border)}
+.firma img{width:100%;max-width:340px;background:#fff;border:1px solid var(--border);border-radius:12px;display:block;margin-top:6px}
+.firma .small{margin-top:6px}
+.firma pre{white-space:pre-wrap;font-family:inherit;font-size:13px;color:var(--text-secondary);margin:8px 0 0;line-height:1.5}
+
+.conf{margin-top:16px;padding:14px;border-radius:14px;background:var(--info-bg);border:1px solid var(--info-border);color:var(--text)}
+.conf b{display:block;font-size:15px;margin-bottom:4px;color:var(--navy-900)}
+.conf .small{color:var(--text-secondary)}
+.conf.done{background:var(--ok-bg);border-color:var(--ok-border);color:var(--ok);font-weight:600;font-size:14px;line-height:1.45}
+.conf button,.btn-primary{margin-top:12px;width:100%;padding:13px 16px;border:0;border-radius:12px;background:var(--primary);color:#fff;font:700 15px/1.2 inherit;cursor:pointer;transition:background .15s,opacity .15s}
+.conf button:hover,.btn-primary:hover{background:var(--primary-hover)}
+.conf button:disabled,.btn-primary:disabled{opacity:.65;cursor:wait}
+.btn-primary{width:auto;min-width:180px}
+.conf-err{margin-top:8px;font-size:13px;font-weight:600;color:var(--bad)}
+
+.stage-group{padding-top:16px;margin-top:16px;border-top:1px solid var(--border)}
+.stage-group:first-of-type{padding-top:0;margin-top:0;border-top:0}
+.stage-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.stage-count{font-size:12px;font-weight:600;color:var(--text-muted);background:var(--surface-subtle);border:1px solid var(--border);padding:3px 9px;border-radius:999px}
+.gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.photo-btn{padding:0;border:0;background:var(--bg);border-radius:12px;overflow:hidden;cursor:zoom-in;display:block;width:100%;aspect-ratio:1;position:relative}
+.photo-btn img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .2s}
+.photo-btn:hover img{transform:scale(1.03)}
+.video-list{display:grid;grid-template-columns:1fr;gap:12px;margin-top:10px}
+.video-list:first-child{margin-top:0}
+.stage-video{width:100%;display:block;border-radius:14px;background:#0f172a;max-height:70vh}
+.empty{color:var(--text-muted);font-size:14px;margin:0}
+
+.notice{text-align:center;padding:52px 18px}
+.notice h1{font-size:21px;margin:0 0 8px;color:var(--text)}
+.footer{text-align:center;margin-top:20px}
+.hidden{display:none!important}
+
+/* Skeleton */
+.sk-hero{background:linear-gradient(135deg,var(--navy-900),var(--navy-700));border-color:transparent}
+.sk{border-radius:10px;background:linear-gradient(90deg,#e2e8f0 25%,#f1f5f9 50%,#e2e8f0 75%);background-size:200% 100%;animation:shimmer 1.4s ease-in-out infinite}
+.sk-hero .sk{background:linear-gradient(90deg,rgba(255,255,255,.14) 25%,rgba(255,255,255,.26) 50%,rgba(255,255,255,.14) 75%);background-size:200% 100%}
+.sk-steps{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:20px}
+.sk-circle{width:32px;height:32px;border-radius:999px;margin:0 auto}
+@keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){.sk,.refresh-btn.loading svg{animation:none}}
+
+/* Viewer dialog */
+dialog#viewer{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:rgba(10,18,30,.95);color:#fff;overflow:hidden}
+dialog#viewer::backdrop{background:rgba(10,18,30,.88)}
+dialog#viewer[open]{display:flex;flex-direction:column}
+.v-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;background:linear-gradient(to bottom,rgba(10,18,30,.85),transparent);z-index:2;flex:none}
+.v-meta{display:flex;flex-direction:column;gap:2px;min-width:0}
+.v-count{font-size:14px;font-weight:700;color:#fff}
+.v-stage{font-size:12px;color:rgba(255,255,255,.75);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v-close{border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:8px 14px;background:rgba(255,255,255,.12);color:#fff;font:600 14px/1 inherit;cursor:pointer;flex:none}
+.v-body{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative;padding:8px 14px 20px;touch-action:pan-y}
+.v-body img{display:block;max-width:100%;max-height:100%;object-fit:contain;border-radius:10px;user-select:none;-webkit-user-drag:none}
+.v-nav{position:absolute;top:50%;transform:translateY(-50%);width:42px;height:42px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(15,23,42,.7);color:#fff;font-size:24px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:2}
+.v-prev{left:10px}
+.v-next{right:10px}
+.v-nav:hover,.v-close:hover{background:rgba(255,255,255,.22)}
+.v-hint{text-align:center;font-size:12px;color:rgba(255,255,255,.55);padding:0 12px 12px;flex:none}
+
+@media(min-width:560px){
+  .wrap{padding:24px 18px 54px}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+  .field{padding-bottom:0;border-bottom:0}
+  .v-body{padding:12px 64px 24px}
+  .v-prev{left:16px}
+  .v-next{right:16px}
+}
+@media(max-width:520px){
+  .hero,.card{padding:18px;border-radius:18px}
+  .hero h1{font-size:22px}
+  .st-dot{width:28px;height:28px}
+  .st-dot svg{width:13px;height:13px}
+  .st-item::before,.st-item::after{top:13px}
+  .st-lbl{font-size:10.5px}
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="topbar">
+    <div class="brand">✦ Francisco Tech Lab</div>
+    <button type="button" id="refreshBtn" class="refresh-btn hidden" aria-label="Actualizar estado de la orden">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+      <span id="refreshText">Actualizar</span>
+    </button>
+  </header>
+  <div id="refreshMsg" class="refresh-msg" aria-live="polite"></div>
+  <div id="content" aria-busy="true" aria-label="Cargando seguimiento">
+    <section class="hero sk-hero">
+      <div class="sk" style="width:42%;height:14px"></div>
+      <div class="sk" style="width:74%;height:28px;margin-top:10px"></div>
+      <div class="sk" style="width:38%;height:30px;border-radius:999px;margin-top:16px"></div>
+      <div class="sk-steps">
+        <div class="sk sk-circle"></div>
+        <div class="sk sk-circle"></div>
+        <div class="sk sk-circle"></div>
+        <div class="sk sk-circle"></div>
+        <div class="sk sk-circle"></div>
+      </div>
+      <div class="sk" style="width:100%;height:56px;border-radius:14px;margin-top:18px"></div>
+    </section>
+    <section class="card">
+      <div class="sk" style="width:38%;height:18px;margin-bottom:16px"></div>
+      <div class="sk" style="width:30%;height:12px"></div>
+      <div class="sk" style="width:85%;height:16px;margin-top:8px;margin-bottom:16px"></div>
+      <div class="sk" style="width:35%;height:12px"></div>
+      <div class="sk" style="width:70%;height:16px;margin-top:8px;margin-bottom:16px"></div>
+      <div class="sk" style="width:28%;height:12px"></div>
+      <div class="sk" style="width:52%;height:16px;margin-top:8px"></div>
+    </section>
+  </div>
+</main>
+
+<dialog id="viewer" aria-label="Visor de fotos">
+  <div class="v-bar">
+    <div class="v-meta">
+      <span class="v-count" id="viewerCounter"></span>
+      <span class="v-stage" id="viewerStage"></span>
+    </div>
+    <button type="button" class="v-close" id="closeViewer" aria-label="Cerrar foto">✕ Cerrar</button>
+  </div>
+  <div class="v-body" id="viewerBody">
+    <button type="button" class="v-nav v-prev" id="prevPhoto" aria-label="Foto anterior">‹</button>
+    <img alt="Foto ampliada" id="bigPhoto">
+    <button type="button" class="v-nav v-next" id="nextPhoto" aria-label="Foto siguiente">›</button>
+  </div>
+  <div class="v-hint" id="viewerHint">Desliza o usa las flechas para cambiar de foto</div>
+</dialog>
+
 <script>
-(async function(){const content=document.getElementById('content'),params=new URLSearchParams(location.search),code=params.get('c')||'',cfg=window.TALLER_CONFIG||{};const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const EST={ok:'✓ Funciona',bad:'✗ No funciona',np:'⏻ No se pudo probar',na:'—'};const fecha=x=>{const t=new Date(x);return isNaN(t)?'':t.toLocaleString('es-MX',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})};const img=x=>typeof x==='string'&&x.startsWith('data:image/png;base64,')?x:'';
-const pruebaSec=d=>{const p=d.pruebas||{},a=p.ingreso,b=p.entrega,f=d.firmas||{};if(!a&&!b&&!f.recibir&&!f.entregar)return'';const keys=[...new Set([...Object.keys(a?.items||{}),...Object.keys(b?.items||{})])];
-const tabla=keys.length?`<table class="pt"><thead><tr><th>Función</th>${a?'<th>Al recibirlo</th>':''}${b?'<th>Al entregarlo</th>':''}</tr></thead><tbody>${keys.map(k=>`<tr><td>${esc(k)}</td>${a?`<td class="${esc(a.items[k]||'na')}">${EST[a.items[k]]||'—'}</td>`:''}${b?`<td class="${esc(b.items[k]||'na')}">${EST[b.items[k]]||'—'}</td>`:''}</tr>`).join('')}</tbody></table>`:'';
-const fir=(x,t)=>x&&img(x.img)?`<div class="firma"><div class="label">${t}</div><img src="${img(x.img)}" alt="Firma"><div class="small">${esc(x.nombre)} · ${esc(fecha(x.fecha))}</div>${x.texto?`<pre>${esc(x.texto)}</pre>`:''}</div>`:'';
-const conf=d.confirmacion,firmada=f.recibir&&a&&f.recibir.fecha&&a.fecha&&new Date(f.recibir.fecha)>=new Date(a.fecha);let cb='';
-if(a){if(conf&&conf.prueba_fecha===a.fecha)cb=`<div class="conf done">✔ Confirmaste el resultado de la prueba el ${esc(fecha(conf.fecha))} — ¡Gracias!</div>`;else if(!firmada)cb=`<div class="conf"><b>Revisa el resultado de la prueba que le hicimos a tu equipo.</b><div class="small">Si estás de acuerdo con cómo lo recibimos, confírmalo aquí. Si algo no coincide, escríbenos por WhatsApp antes de confirmar.</div><button type="button" id="confirmBtn">✔ Estoy de acuerdo</button></div>`}
-return`<section class="card"><h2>Prueba de funcionamiento</h2>${a?`<p class="small">Al recibirlo: ${esc(fecha(a.fecha))}${a.obs?' — '+esc(a.obs):''}</p>`:''}${b?`<p class="small">Al entregarlo: ${esc(fecha(b.fecha))}${b.obs?' — '+esc(b.obs):''}</p>`:''}${tabla}${fir(f.recibir,'Firma al recibir')}${fir(f.entregar,'Firma al entregar')}${cb}</section>`};const garantia=(texto,entrega)=>{const m=String(texto||'30 días').match(/(\d+(?:[.,]\d+)?)\s*(día|dia|semana|mes|año|ano)s?/i),n=m?Number(m[1].replace(',','.')):30,u=(m?.[2]||'día').toLowerCase(),dias=Math.round(n*(u.startsWith('sem')?7:u.startsWith('mes')?30:u.startsWith('a')?365:1));if(!entrega)return 'La garantía empieza al entregar';const [y,mo,d]=String(entrega).slice(0,10).split('-').map(Number),vence=new Date(y,mo-1,d);vence.setDate(vence.getDate()+dias);const h=new Date(),hoy=new Date(h.getFullYear(),h.getMonth(),h.getDate()),quedan=Math.ceil((vence-hoy)/86400000),fecha=vence.toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'numeric'});return quedan>=0?`Tu garantía vence el ${fecha} (quedan ${quedan} días)`:'Garantía vencida'};const aviso=(t,m)=>{content.innerHTML=`<section class="card notice"><h1>${t}</h1><p class="small">${m}</p><button type="button" onclick="location.reload()" style="margin-top:10px;padding:12px 20px;border:0;border-radius:12px;background:#6d28d9;color:#fff;font-size:15px;font-weight:700">Intentar de nuevo</button></section>`};const invalid=()=>{content.innerHTML='<section class="card notice"><h1>Este enlace no está disponible</h1><p class="small">Revisa que hayas abierto el enlace completo. Si necesitas ayuda, escríbenos por WhatsApp y con gusto te atendemos.</p></section>'};if(!/^[A-Za-z0-9_-]{24,64}$/.test(code)||!cfg.supabaseUrl||!cfg.supabasePublishableKey){invalid();return}try{const url=cfg.supabaseUrl.replace(/\/$/,'')+'/functions/v1/orden-publica?c='+encodeURIComponent(code),res=await fetch(url,{headers:{apikey:cfg.supabasePublishableKey}}).catch(()=>{throw Error('red')});if(res.status===404||res.status===400||res.status===403)throw Error('no existe');if(!res.ok)throw Error('servidor');const d=await res.json(),steps=['recibido','diagnostico','en_reparacion','listo','entregado'],labels=['Recibido','Diagnóstico','En reparación','Listo','Entregado'],index=steps.indexOf(d.estado),progressIndex=d.estado==='esperando_pieza'?2:index,pretty=labels[index]||'Esperando pieza',gallery=d.fotos||{};const photos=(arr)=>Array.isArray(arr)&&arr.length?`<div class="gallery">${arr.map(src=>/\.mp4(\?|$)/i.test(src)?`<video src="${esc(src)}" controls preload="metadata" playsinline style="width:100%;border-radius:12px"></video>`:`<img src="${esc(src)}" alt="Foto del equipo" loading="lazy">`).join('')}</div>`:'<p class="empty">Aún no hay fotos en esta etapa.</p>';content.innerHTML=`<section class="hero"><div class="eyebrow">${d.nombre?'Hola '+esc(d.nombre)+' · ':''}Orden #${esc(d.folio)}</div><h1>${esc(({celular:'Celular',tablet:'Tablet',laptop:'Laptop',pc:'PC',bocina:'Bocina',consola:'Consola',smartwatch:'Smartwatch'})[d.tipo_equipo]||'Equipo')} ${esc([d.marca,d.modelo].filter(Boolean).join(' '))}</h1><div class="status">${index===4?'✅':index===3?'🎉':progressIndex>=1?'🔧':'📦'} ${esc(pretty)}</div><div class="progress">${steps.map((s,i)=>`<span class="step ${progressIndex>=i?'done':''}"></span>`).join('')}</div><div class="steps-label">${labels.map((x,i)=>`<span class="${i===progressIndex?'cur':''}">${x}</span>`).join('')}</div></section><section class="card"><h2>Tu reparación</h2><div class="grid"><div><div class="label">Falla reportada</div><div class="value">${esc(d.falla_reportada||'—')}</div></div><div><div class="label">Trabajo realizado</div><div class="value">${esc(d.trabajo_realizado||'En proceso')}</div></div><div><div class="label">Fecha de ingreso</div><div class="value">${esc(d.fecha_ingreso||'—')}</div></div><div><div class="label">Fecha de entrega</div><div class="value">${esc(d.fecha_entrega||'Pendiente')}</div></div></div></section>${pruebaSec(d)}${gallery.ingreso?.length?`<section class="card"><h2>Así lo recibimos</h2>${photos(gallery.ingreso)}</section>`:''}${gallery.proceso?.length?`<section class="card"><h2>Durante la reparación</h2>${photos(gallery.proceso)}</section>`:''}${gallery.entrega?.length?`<section class="card"><h2>Así se entrega</h2>${photos(gallery.entrega)}</section>`:index>=3?'<section class="card"><h2>Así se entrega</h2><p class="empty">Aún no agregamos las fotos de entrega.</p></section>':''}<p class="small" style="text-align:center">Gracias por confiar en Francisco Tech Lab 🙌</p>`;const cbtn=document.getElementById('confirmBtn');if(cbtn)cbtn.onclick=async()=>{cbtn.disabled=true;cbtn.textContent='Guardando…';try{const r=await fetch(cfg.supabaseUrl.replace(/\/$/,'')+'/functions/v1/orden-publica',{method:'POST',headers:{apikey:cfg.supabasePublishableKey,'Content-Type':'application/json'},body:JSON.stringify({c:code,accion:'confirmar'})});if(!r.ok)throw 0;location.reload()}catch{cbtn.disabled=false;cbtn.textContent='No se pudo guardar, intenta de nuevo'}};document.querySelectorAll('.gallery img').forEach(img=>img.onclick=()=>{const dlg=document.getElementById('viewer');document.getElementById('bigPhoto').src=img.src;dlg.showModal()});document.getElementById('viewer').onclick=e=>{if(e.target.tagName==='DIALOG'||e.target.id==='closeViewer')e.currentTarget.close()}}catch(e){if(e&&e.message==='red')aviso('No pudimos conectarnos','Revisa tu conexión a internet e intenta de nuevo.');else if(e&&e.message==='servidor')aviso('Hubo un problema al cargar','Nuestro sistema no respondió. Intenta de nuevo en unos minutos.');else invalid()}})();
-</script></body></html>
+(function(){
+  const content = document.getElementById('content');
+  const refreshBtn = document.getElementById('refreshBtn');
+  const refreshText = document.getElementById('refreshText');
+  const refreshMsg = document.getElementById('refreshMsg');
+  const viewer = document.getElementById('viewer');
+  const viewerBody = document.getElementById('viewerBody');
+  const bigPhoto = document.getElementById('bigPhoto');
+  const viewerCounter = document.getElementById('viewerCounter');
+  const viewerStage = document.getElementById('viewerStage');
+  const viewerHint = document.getElementById('viewerHint');
+  const prevBtn = document.getElementById('prevPhoto');
+  const nextBtn = document.getElementById('nextPhoto');
+  const closeBtn = document.getElementById('closeViewer');
+
+  const params = new URLSearchParams(location.search);
+  const code = params.get('c') || '';
+  const cfg = window.TALLER_CONFIG || {};
+
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const EST = { ok:'✓ Funciona', bad:'✗ No funciona', np:'⏻ No se pudo probar', na:'—' };
+  const TIPOS = { celular:'Celular', tablet:'Tablet', laptop:'Laptop', pc:'PC', bocina:'Bocina', consola:'Consola', smartwatch:'Smartwatch' };
+  const isVideo = src => /\.(mp4|webm|mov|m4v)(\?|$)/i.test(String(src || ''));
+  const imgData = x => typeof x === 'string' && x.startsWith('data:image/png;base64,') ? x : '';
+
+  const parseLocalDate = x => {
+    const s = String(x || '').trim();
+    if (!s) return null;
+    const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    const t = new Date(s);
+    return isNaN(t) ? null : t;
+  };
+  const fechaDia = x => {
+    const t = parseLocalDate(x);
+    if (!t) return '';
+    return t.toLocaleDateString('es-MX', { day:'numeric', month:'long', year:'numeric' });
+  };
+  const fechaHora = x => {
+    const t = parseLocalDate(x);
+    if (!t) return '';
+    const hasTime = /T|\d{2}:\d{2}/.test(String(x || ''));
+    return hasTime
+      ? t.toLocaleString('es-MX', { day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' })
+      : t.toLocaleDateString('es-MX', { day:'numeric', month:'short', year:'numeric' });
+  };
+
+  const ICONS = {
+    recibido: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>',
+    diagnostico: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+    en_reparacion: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/></svg>',
+    esperando_pieza: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>',
+    listo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 1.9 5.8L20 10l-5.1 3.7L16.8 20 12 16.3 7.2 20l1.9-6.3L4 10l6.1-1.2Z"/></svg>',
+    entregado: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>',
+    cancelado: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>',
+    check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>',
+    shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>'
+  };
+
+  const STEPS = [
+    { key:'recibido', label:'Recibido' },
+    { key:'diagnostico', label:'Diagnóstico' },
+    { key:'en_reparacion', label:'En reparación' },
+    { key:'listo', label:'Listo' },
+    { key:'entregado', label:'Entregado' }
+  ];
+
+  const estadoInfo = estado => {
+    switch (estado) {
+      case 'recibido':
+        return { label:'Recibido', cls:'', icon:ICONS.recibido, step:0, next:'Revisaremos tu equipo para confirmar el diagnóstico y los pasos a seguir.' };
+      case 'diagnostico':
+        return { label:'Diagnóstico', cls:'', icon:ICONS.diagnostico, step:1, next:'Estamos revisando tu equipo a detalle. Te avisaremos en cuanto tengamos el diagnóstico.' };
+      case 'esperando_pieza':
+        return { label:'Esperando pieza', cls:'is-warn', icon:ICONS.esperando_pieza, step:2, waitingPart:true, next:'Ya solicitamos la refacción necesaria. En cuanto llegue retomaremos la reparación de tu equipo.' };
+      case 'en_reparacion':
+        return { label:'En reparación', cls:'', icon:ICONS.en_reparacion, step:2, next:'Estamos trabajando en tu equipo. Te avisaremos en cuanto quede listo para entrega.' };
+      case 'listo':
+        return { label:'Listo para entrega', cls:'is-done', icon:ICONS.listo, step:3, next:'¡Tu equipo ya está listo! Puedes coordinar la entrega con nosotros.' };
+      case 'entregado':
+        return { label:'Entregado', cls:'is-done', icon:ICONS.entregado, step:4, next:'Tu equipo fue entregado. Conserva este enlace para consultar fotos, pruebas y garantía.' };
+      case 'cancelado':
+        return { label:'Cancelado', cls:'is-bad', icon:ICONS.cancelado, step:-1, cancelled:true, next:'Esta orden fue cancelada. Si tienes dudas o deseas retomarla, escríbenos y con gusto te atendemos.' };
+      default: {
+        const clean = estado ? String(estado).replace(/_/g, ' ') : 'En proceso';
+        return { label:clean.charAt(0).toUpperCase() + clean.slice(1), cls:'', icon:ICONS.diagnostico, step:-1, next:'Estamos dando seguimiento a tu equipo. Te mantendremos al tanto de cualquier avance.' };
+      }
+    }
+  };
+
+  const garantia = (texto, entrega) => {
+    const m = String(texto || '30 días').match(/(\d+(?:[.,]\d+)?)\s*(día|dia|semana|mes|año|ano)s?/i);
+    const n = m ? Number(m[1].replace(',', '.')) : 30;
+    const u = (m?.[2] || 'día').toLowerCase();
+    const dias = Math.round(n * (u.startsWith('sem') ? 7 : u.startsWith('mes') ? 30 : u.startsWith('a') ? 365 : 1));
+    if (!entrega) return 'La garantía empieza al entregar';
+    const [y, mo, d] = String(entrega).slice(0, 10).split('-').map(Number);
+    const vence = new Date(y, mo - 1, d);
+    if (!y || !mo || !d || isNaN(vence)) return 'La garantía empieza al entregar';
+    vence.setDate(vence.getDate() + dias);
+    const h = new Date();
+    const hoy = new Date(h.getFullYear(), h.getMonth(), h.getDate());
+    const quedan = Math.ceil((vence - hoy) / 86400000);
+    const f = vence.toLocaleDateString('es-MX', { day:'numeric', month:'long', year:'numeric' });
+    if (quedan > 1) return `Tu garantía vence el ${f} (quedan ${quedan} días)`;
+    if (quedan === 1) return `Tu garantía vence el ${f} (queda 1 día)`;
+    if (quedan === 0) return `Tu garantía vence hoy (${f})`;
+    return `Garantía vencida (venció el ${f})`;
+  };
+
+  const garantiaSec = d => {
+    if (!d.garantia || d.estado === 'cancelado') return '';
+    const texto = garantia(d.garantia, d.fecha_entrega);
+    const cls = !d.fecha_entrega ? '' : texto.startsWith('Garantía vencida') ? 'expired' : 'ok';
+    return `<div class="warranty ${cls}">${ICONS.shield}<div><div class="warranty-title">Garantía · ${esc(d.garantia)}</div><div class="warranty-text">${esc(texto)}</div></div></div>`;
+  };
+
+  const renderStepper = info => {
+    if (info.step < 0) return '';
+    return `<div class="stepper" role="list" aria-label="Progreso de reparación">${STEPS.map((s, i) => {
+      const isDone = info.step === 4 ? true : i < info.step;
+      const isWarn = info.waitingPart && i === info.step;
+      const isCur = !info.waitingPart && info.step < 4 && i === info.step;
+      const cls = ['st-item'];
+      if (isDone) cls.push('done');
+      else if (isWarn) cls.push('warn');
+      else if (isCur) cls.push('cur');
+      if (i > 0) {
+        if (i < info.step || (i === info.step && !info.waitingPart)) cls.push('line-l-done');
+        else if (i === info.step && info.waitingPart) cls.push('line-l-warn');
+      }
+      if (i < info.step) {
+        cls.push(info.waitingPart && i === info.step - 1 ? 'line-r-warn' : 'line-r-done');
+      }
+      const icon = isDone ? ICONS.check : isWarn ? ICONS.esperando_pieza : ICONS[s.key];
+      const sub = isWarn ? '<span class="st-sub">Esperando pieza</span>' : '';
+      return `<div class="${cls.join(' ')}" role="listitem" ${isCur || isWarn ? 'aria-current="step"' : ''}><div class="st-dot">${icon}</div><div class="st-lbl">${esc(s.label)}</div>${sub}</div>`;
+    }).join('')}</div>`;
+  };
+
+  const confirmBlock = d => {
+    const p = d.pruebas || {}, a = p.ingreso, f = d.firmas || {};
+    if (!a) return '';
+    const conf = d.confirmacion;
+    const firmada = f.recibir && a && f.recibir.fecha && a.fecha && new Date(f.recibir.fecha) >= new Date(a.fecha);
+    if (conf && conf.prueba_fecha === a.fecha) {
+      return `<div class="conf done" role="status">✔ Confirmaste el resultado de la prueba el ${esc(fechaHora(conf.fecha))} — ¡Gracias!</div>`;
+    }
+    if (!firmada) {
+      return `<div class="conf" id="confirmBox"><b>Revisa el resultado de la prueba que le hicimos a tu equipo.</b><div class="small">Si estás de acuerdo con cómo lo recibimos, confírmalo aquí. Si algo no coincide, escríbenos por WhatsApp antes de confirmar.</div><button type="button" id="confirmBtn">✔ Estoy de acuerdo</button><div class="conf-err" id="confirmErr" aria-live="polite"></div></div>`;
+    }
+    return '';
+  };
+
+  const pruebaSec = d => {
+    const p = d.pruebas || {}, a = p.ingreso, b = p.entrega, f = d.firmas || {};
+    if (!a && !b && !f.recibir && !f.entregar) return '';
+    const keys = [...new Set([...Object.keys(a?.items || {}), ...Object.keys(b?.items || {})])];
+
+    let okCount = 0, badCount = 0, npCount = 0, repCount = 0;
+    for (const k of keys) {
+      const av = a?.items?.[k];
+      const bv = b?.items?.[k];
+      const fin = b ? (bv || av) : av;
+      if (fin === 'ok') okCount++;
+      else if (fin === 'bad') badCount++;
+      else if (fin === 'np') npCount++;
+      if (a && b && av === 'bad' && bv === 'ok') repCount++;
+    }
+
+    const chips = keys.length ? `<div class="chips" aria-label="Resumen de pruebas">
+      <span class="chip ok">✓ ${okCount} OK</span>
+      <span class="chip bad${badCount === 0 ? ' zero' : ''}">✗ ${badCount} ${badCount === 1 ? 'falla' : 'fallas'}</span>
+      ${(a && b) || repCount > 0 ? `<span class="chip rep">🔧 ${repCount} ${repCount === 1 ? 'reparado' : 'reparados'}</span>` : ''}
+      ${npCount > 0 ? `<span class="chip np">⏻ ${npCount} sin probar</span>` : ''}
+    </div>` : '';
+
+    const tabla = keys.length ? `<details class="pt-details">
+      <summary>Ver detalle de pruebas (${keys.length})</summary>
+      <div class="pt-wrap">
+        <table class="pt">
+          <thead><tr><th>Función</th>${a ? '<th>Al recibirlo</th>' : ''}${b ? '<th>Al entregarlo</th>' : ''}</tr></thead>
+          <tbody>${keys.map(k => {
+            const av = a?.items?.[k] || 'na';
+            const bv = b?.items?.[k] || 'na';
+            const rep = a && b && av === 'bad' && bv === 'ok';
+            return `<tr><td>${esc(k)}</td>${a ? `<td class="${esc(av)}">${EST[av] || '—'}</td>` : ''}${b ? `<td class="${esc(bv)}">${EST[bv] || '—'}${rep ? '<span class="tag-rep">Reparado</span>' : ''}</td>` : ''}</tr>`;
+          }).join('')}</tbody>
+        </table>
+      </div>
+    </details>` : '';
+
+    const fir = (x, t) => x && imgData(x.img)
+      ? `<div class="firma"><div class="label">${t}</div><img src="${imgData(x.img)}" alt="Firma"><div class="small">${esc(x.nombre)}${x.fecha ? ' · ' + esc(fechaHora(x.fecha)) : ''}</div>${x.texto ? `<pre>${esc(String(x.texto).replace(/ \(serie (?:[^()\n]|\([^()\n]*\))*\)/g, ''))}</pre>` : ''}</div>`
+      : '';
+
+    const meta = [];
+    if (a) meta.push(`<p class="small">Al recibirlo: ${esc(fechaHora(a.fecha))}${a.obs ? ' — ' + esc(a.obs) : ''}</p>`);
+    if (b) meta.push(`<p class="small">Al entregarlo: ${esc(fechaHora(b.fecha))}${b.obs ? ' — ' + esc(b.obs) : ''}</p>`);
+
+    return `<section class="card"><h2>Prueba de funcionamiento</h2>${meta.length ? `<div class="meta-list">${meta.join('')}</div>` : ''}${chips}${tabla}${fir(f.recibir, 'Firma al recibir')}${fir(f.entregar, 'Firma al entregar')}${confirmBlock(d)}</section>`;
+  };
+
+  let currentData = null;
+  let viewerItems = [];
+  let viewerIdx = 0;
+
+  const mediaSec = (d, info) => {
+    viewerItems = [];
+    const gallery = d.fotos || {};
+    const stages = [
+      { key:'ingreso', title:'Así lo recibimos' },
+      { key:'proceso', title:'Durante la reparación' },
+      { key:'entrega', title:'Así se entrega', showEmpty: info.step >= 3 }
+    ];
+    const blocks = [];
+    for (const st of stages) {
+      const list = Array.isArray(gallery[st.key]) ? gallery[st.key] : [];
+      const fotos = list.filter(src => !isVideo(src));
+      const videos = list.filter(src => isVideo(src));
+      if (!list.length) {
+        if (st.showEmpty) {
+          blocks.push(`<div class="stage-group"><div class="stage-head"><h3>${st.title}</h3></div><p class="empty">Aún no agregamos las fotos de entrega.</p></div>`);
+        }
+        continue;
+      }
+      const counts = [];
+      if (fotos.length) counts.push(`${fotos.length} ${fotos.length === 1 ? 'foto' : 'fotos'}`);
+      if (videos.length) counts.push(`${videos.length} ${videos.length === 1 ? 'video' : 'videos'}`);
+
+      const fotosHtml = fotos.length ? `<div class="gallery">${fotos.map(src => {
+        const idx = viewerItems.length;
+        viewerItems.push({ src, stage: st.title });
+        return `<button type="button" class="photo-btn" data-idx="${idx}" aria-label="Ver foto ${idx + 1} · ${esc(st.title)}"><img src="${esc(src)}" alt="Foto: ${esc(st.title)}" loading="lazy"></button>`;
+      }).join('')}</div>` : '';
+
+      const videosHtml = videos.length ? `<div class="video-list">${videos.map(src =>
+        `<video class="stage-video" src="${esc(src)}" controls preload="metadata" playsinline></video>`
+      ).join('')}</div>` : '';
+
+      blocks.push(`<div class="stage-group"><div class="stage-head"><h3>${st.title}</h3><span class="stage-count">${counts.join(' · ')}</span></div>${fotosHtml}${videosHtml}</div>`);
+    }
+    if (!blocks.length) return '';
+    return `<section class="card"><h2>Fotos y videos</h2>${blocks.join('')}</section>`;
+  };
+
+  const renderOrder = d => {
+    currentData = d;
+    const info = estadoInfo(d.estado);
+    const equipo = `${TIPOS[d.tipo_equipo] || 'Equipo'} ${[d.marca, d.modelo].filter(Boolean).join(' ')}`.trim();
+    const fIngreso = fechaDia(d.fecha_ingreso) || '—';
+    const fEntrega = fechaDia(d.fecha_entrega) || 'Pendiente';
+
+    content.removeAttribute('aria-busy');
+    content.removeAttribute('aria-label');
+    content.innerHTML = `
+      <section class="hero${info.cancelled ? ' cancelled' : ''}">
+        <div class="eyebrow">${d.nombre ? 'Hola ' + esc(d.nombre) + ' · ' : ''}Orden #${esc(d.folio)}</div>
+        <h1>${esc(equipo)}</h1>
+        <div class="status-row">
+          <span class="status-pill ${info.cls}">${info.icon}<span>${esc(info.label)}</span></span>
+        </div>
+        ${renderStepper(info)}
+        <div class="next-box">
+          <span class="next-tag">Qué sigue</span>
+          <p>${esc(info.next)}</p>
+        </div>
+      </section>
+      <section class="card">
+        <h2>Tu reparación</h2>
+        <div class="grid">
+          <div class="field"><div class="label">Falla reportada</div><div class="value">${esc(d.falla_reportada || '—')}</div></div>
+          <div class="field"><div class="label">Trabajo realizado</div><div class="value">${esc(d.trabajo_realizado || 'En proceso')}</div></div>
+          <div class="field"><div class="label">Fecha de ingreso</div><div class="value">${esc(fIngreso)}</div></div>
+          <div class="field"><div class="label">Fecha de entrega</div><div class="value">${esc(fEntrega)}</div></div>
+        </div>
+        ${garantiaSec(d)}
+      </section>
+      ${pruebaSec(d)}
+      ${mediaSec(d, info)}
+      <p class="small footer">Gracias por confiar en Francisco Tech Lab 🙌</p>
+    `;
+    refreshBtn.classList.remove('hidden');
+  };
+
+  const skeletonHtml = content.innerHTML;
+
+  const aviso = (t, m) => {
+    content.removeAttribute('aria-busy');
+    content.removeAttribute('aria-label');
+    content.innerHTML = `<section class="card notice"><h1>${esc(t)}</h1><p class="small">${esc(m)}</p><button type="button" id="retryBtn" class="btn-primary">Intentar de nuevo</button></section>`;
+  };
+
+  const invalid = () => {
+    refreshBtn.classList.add('hidden');
+    content.removeAttribute('aria-busy');
+    content.removeAttribute('aria-label');
+    content.innerHTML = '<section class="card notice"><h1>Este enlace no está disponible</h1><p class="small">Revisa que hayas abierto el enlace completo. Si necesitas ayuda, escríbenos por WhatsApp y con gusto te atendemos.</p></section>';
+  };
+
+  const openViewer = idx => {
+    if (!viewerItems.length) return;
+    viewerIdx = ((idx % viewerItems.length) + viewerItems.length) % viewerItems.length;
+    const item = viewerItems[viewerIdx];
+    bigPhoto.src = item.src;
+    bigPhoto.alt = `Foto ${viewerIdx + 1} de ${viewerItems.length} · ${item.stage}`;
+    viewerCounter.textContent = `${viewerIdx + 1} / ${viewerItems.length}`;
+    viewerStage.textContent = item.stage;
+    const multi = viewerItems.length > 1;
+    prevBtn.classList.toggle('hidden', !multi);
+    nextBtn.classList.toggle('hidden', !multi);
+    viewerHint.classList.toggle('hidden', !multi);
+    if (!viewer.open) viewer.showModal();
+  };
+
+  const stepViewer = delta => {
+    if (viewerItems.length > 1) openViewer(viewerIdx + delta);
+  };
+
+  prevBtn.addEventListener('click', e => { e.stopPropagation(); stepViewer(-1); });
+  nextBtn.addEventListener('click', e => { e.stopPropagation(); stepViewer(1); });
+  closeBtn.addEventListener('click', () => viewer.close());
+  viewer.addEventListener('click', e => {
+    if (e.target === viewer || e.target === viewerBody) viewer.close();
+  });
+  viewer.addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft') { e.preventDefault(); stepViewer(-1); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); stepViewer(1); }
+  });
+
+  let touchX = null, touchY = null;
+  viewerBody.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) return;
+    touchX = e.touches[0].clientX;
+    touchY = e.touches[0].clientY;
+  }, { passive: true });
+  viewerBody.addEventListener('touchend', e => {
+    if (touchX === null || e.changedTouches.length !== 1) return;
+    const dx = e.changedTouches[0].clientX - touchX;
+    const dy = e.changedTouches[0].clientY - touchY;
+    touchX = null; touchY = null;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      stepViewer(dx < 0 ? 1 : -1);
+    }
+  }, { passive: true });
+
+  content.addEventListener('click', async e => {
+    const photoBtn = e.target.closest('.photo-btn');
+    if (photoBtn) {
+      openViewer(Number(photoBtn.dataset.idx) || 0);
+      return;
+    }
+    if (e.target.closest('#retryBtn')) {
+      cargarOrden({ skeleton: true, manual: false });
+      return;
+    }
+    const cbtn = e.target.closest('#confirmBtn');
+    if (cbtn) {
+      const errEl = document.getElementById('confirmErr');
+      cbtn.disabled = true;
+      cbtn.textContent = 'Guardando…';
+      if (errEl) errEl.textContent = '';
+      try {
+        const r = await fetch(cfg.supabaseUrl.replace(/\/$/, '') + '/functions/v1/orden-publica', {
+          method: 'POST',
+          headers: { apikey: cfg.supabasePublishableKey, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ c: code, accion: 'confirmar' })
+        });
+        if (!r.ok) throw 0;
+        const resData = await r.json().catch(() => ({}));
+        const conf = resData && resData.confirmacion && resData.confirmacion.fecha
+          ? resData.confirmacion
+          : { fecha: new Date().toISOString(), prueba_fecha: currentData?.pruebas?.ingreso?.fecha || '' };
+        if (currentData) currentData.confirmacion = conf;
+        const box = document.getElementById('confirmBox');
+        if (box) {
+          box.outerHTML = `<div class="conf done" role="status">✔ Confirmaste el resultado de la prueba el ${esc(fechaHora(conf.fecha))} — ¡Gracias!</div>`;
+        }
+      } catch {
+        cbtn.disabled = false;
+        cbtn.textContent = '✔ Estoy de acuerdo';
+        if (errEl) errEl.textContent = 'No se pudo guardar, intenta de nuevo.';
+      }
+    }
+  });
+
+  let loading = false;
+  let msgTimer = null;
+
+  async function cargarOrden({ skeleton = false, manual = false } = {}) {
+    if (loading) return;
+    loading = true;
+    clearTimeout(msgTimer);
+    refreshMsg.textContent = '';
+    refreshMsg.className = 'refresh-msg';
+    refreshBtn.disabled = true;
+    refreshBtn.classList.add('loading');
+    refreshText.textContent = 'Actualizando…';
+    if (skeleton) {
+      content.setAttribute('aria-busy', 'true');
+      content.setAttribute('aria-label', 'Cargando seguimiento');
+      content.innerHTML = skeletonHtml;
+    }
+    try {
+      const url = cfg.supabaseUrl.replace(/\/$/, '') + '/functions/v1/orden-publica?c=' + encodeURIComponent(code);
+      const res = await fetch(url, { headers: { apikey: cfg.supabasePublishableKey } }).catch(() => { throw Error('red'); });
+      if (res.status === 404 || res.status === 400 || res.status === 403) throw Error('no existe');
+      if (!res.ok) throw Error('servidor');
+      const d = await res.json();
+      renderOrder(d);
+      if (manual) {
+        refreshMsg.textContent = 'Seguimiento actualizado';
+        msgTimer = setTimeout(() => { refreshMsg.textContent = ''; }, 2500);
+      }
+    } catch (e) {
+      if (currentData && manual) {
+        refreshMsg.className = 'refresh-msg err';
+        refreshMsg.textContent = e && e.message === 'red'
+          ? 'Sin conexión. Intenta de nuevo en un momento.'
+          : 'No se pudo actualizar. Intenta de nuevo.';
+      } else if (e && e.message === 'red') {
+        aviso('No pudimos conectarnos', 'Revisa tu conexión a internet e intenta de nuevo.');
+      } else if (e && e.message === 'servidor') {
+        aviso('Hubo un problema al cargar', 'Nuestro sistema no respondió. Intenta de nuevo en unos minutos.');
+      } else {
+        invalid();
+      }
+    } finally {
+      loading = false;
+      refreshBtn.disabled = false;
+      refreshBtn.classList.remove('loading');
+      refreshText.textContent = 'Actualizar';
+    }
+  }
+
+  refreshBtn.addEventListener('click', () => cargarOrden({ skeleton: false, manual: true }));
+
+  if (!/^[A-Za-z0-9_-]{24,64}$/.test(code) || !cfg.supabaseUrl || !cfg.supabasePublishableKey) {
+    invalid();
+    return;
+  }
+  cargarOrden({ skeleton: false, manual: false });
+})();
+</script>
+</body>
+</html>
