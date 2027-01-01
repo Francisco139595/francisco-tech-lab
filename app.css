@@ -245,3 +245,6 @@ body:not(.dark) .work-lane>header span{background:#e4f7f2;border-color:#d5e6e2;c
 .home-more[open]{min-height:75vh}
 
 .home-alerts>details[open]>*:not(summary){animation:view-enter .35s cubic-bezier(.2,.75,.25,1)}
+
+/* Controles rápidos dentro de cada orden del tablero */
+.work-order select,.work-order a.button{width:100%;margin-top:6px;font-size:12px;min-height:34px;text-align:center}
