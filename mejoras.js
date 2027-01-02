@@ -26,6 +26,7 @@
   for(const n of Object.keys(SECCIONES)){if([...host.querySelectorAll('.tab')].some(b=>b.dataset.sec===n))continue;const b=document.createElement('button');b.className='tab'+(tab===n?' active':'');b.dataset.sec=n;b.textContent=n;b.onclick=()=>tabset(n);host.append(b)}
   if(SUELTAS[tab])$('#pageTitle').textContent=tab;if(SECCIONES[tab]){$('#pageTitle').textContent=tab;$('#tabs .desktop-more')?.classList.add('open')}};
  const _draw=draw;draw=function(){document.body.dataset.tab=tab;const sec=SECCIONES[tab]||SUELTAS[tab];if(sec){initTabs();sec($('#view'));return}return _draw.apply(this,arguments)};
+ const _drawV5=drawV5;drawV5=function(){document.body.dataset.tab=tab;return _drawV5.apply(this,arguments)};
 
  // ---------- Papelera ----------
  async function papeleraView(v){v.innerHTML='<section class="panel"><h2>Papelera</h2><p class="muted">Las órdenes eliminadas se guardan 30 días con sus fotos. Después se borran solas.</p><div id="papLista">Cargando…</div></section>';

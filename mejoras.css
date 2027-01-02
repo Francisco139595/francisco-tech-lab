@@ -41,3 +41,9 @@ a.button{display:inline-flex;align-items:center;justify-content:center;border:1p
 #homeAlerts div.dia-row{cursor:pointer}.wo-cuando{display:block;margin-top:4px;font-size:12px}.wo-cuando:not(.neg){color:var(--muted)}
 /* Guardar siempre a la mano en el celular */
 @media(max-width:767px){body[data-tab="Detalle"] .order-editor-head button.primary,body[data-tab="Nueva/editar reparación"] .order-editor-head button.primary{position:fixed;right:14px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:40;min-height:52px;padding:0 24px;border-radius:26px;box-shadow:0 6px 20px #0009}}
+/* Cotizaciones por enlace */
+.cot-card p{margin:8px 0;line-height:1.5}.cot-card .row{flex-wrap:wrap}.cot-card button{min-height:42px}.cot-linea{color:var(--muted);font-size:14px}
+.cot-resp{margin:12px 0;padding:13px 14px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--panel,#0d1d23) 80%,#18e0c2 8%)}.cot-resp>small{display:block;color:var(--muted);margin-top:2px}
+.cot-resp dl{margin:12px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:12px}.cot-resp dt{font-size:13px;color:var(--muted)}.cot-resp dd{margin:2px 0 0;overflow-wrap:anywhere;white-space:pre-line}
+.cot-mas{margin-top:10px}.cot-mas summary{cursor:pointer;color:var(--muted);min-height:40px;display:flex;align-items:center;font-size:14px}.cot-mas summary::before{content:"›";margin-right:8px;transition:transform .2s}.cot-mas[open] summary::before{transform:rotate(90deg)}
+#quoteSearch{margin:12px 0}
