@@ -3,7 +3,7 @@
 .ops{display:grid;gap:12px;border:0;margin:0;padding:0;min-width:0}
 .op{display:block;position:relative;border:1px solid var(--border);border-radius:14px;background:var(--surface-subtle);padding:15px 16px;cursor:pointer}
 .op input{position:absolute;opacity:0;width:1px;height:1px}
-.op-top{display:flex;justify-content:space-between;align-items:baseline;gap:14px}
+.op-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:14px}
 .op-top b{font-size:16px;line-height:1.3;overflow-wrap:anywhere}.op-top strong{font-size:22px;color:var(--primary);white-space:nowrap;font-variant-numeric:tabular-nums}
 .op p{margin:7px 0 0;font-size:14px;line-height:1.5;color:var(--text-secondary);overflow-wrap:anywhere}
 .op.sel{border-color:var(--primary);background:var(--info-bg);box-shadow:0 0 0 1px var(--primary)}
@@ -27,7 +27,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--primary-hover);outl
 .patron{display:grid;justify-items:center;gap:8px;margin-top:12px}.patron svg{width:min(260px,100%);touch-action:none;border:1px solid var(--border);border-radius:16px;background:#07151a;cursor:crosshair}
 .acepto{display:flex;gap:12px;align-items:flex-start;padding:14px;border:1px solid var(--border);border-radius:12px;font-size:14px;line-height:1.5;cursor:pointer}.acepto input{width:22px;height:22px;flex:none;margin:0;accent-color:var(--primary)}
 .err{margin:12px 0 0;color:var(--bad);font-size:14px;font-weight:600;line-height:1.45}.err:empty{display:none}
-.resumen{display:flex;justify-content:space-between;gap:14px;align-items:baseline;padding:14px 16px;margin-bottom:22px;border-radius:12px;background:var(--info-bg);border:1px solid var(--info-border)}.resumen strong{font-size:19px;color:var(--primary);white-space:nowrap}
+.resumen{display:flex;flex-wrap:wrap;justify-content:space-between;gap:14px;align-items:baseline;padding:14px 16px;margin-bottom:22px;border-radius:12px;background:var(--info-bg);border:1px solid var(--info-border)}.resumen strong{font-size:19px;color:var(--primary);white-space:nowrap}
 .sello{margin-top:12px;display:grid;place-items:center;width:58px;height:58px;border-radius:50%;background:var(--primary);color:#041312;margin-bottom:14px;animation:sello .5s cubic-bezier(.2,.9,.3,1) both}.sello svg{width:30px;height:30px}.sello path{stroke-dasharray:30;animation:trazo .5s .25s ease-out both}
 @keyframes sello{from{transform:scale(.6);opacity:0}}@keyframes trazo{from{stroke-dashoffset:30}}
 .vista{margin-top:14px;padding:11px 14px;border-radius:12px;background:var(--warn-bg);border:1px solid var(--warn-border);color:var(--warn);font-size:14px}

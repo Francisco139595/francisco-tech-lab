@@ -89,6 +89,7 @@
   };
 
   const garantia = (texto, entrega) => {
+    if (/^\s*sin\s+garant/i.test(texto || '')) return 'Esta reparación se hizo sin garantía';
     const m = String(texto || '30 días').match(/(\d+(?:[.,]\d+)?)\s*(día|dia|semana|mes|año|ano)s?/i);
     const n = m ? Number(m[1].replace(',', '.')) : 30;
     const u = (m?.[2] || 'día').toLowerCase();
@@ -109,9 +110,9 @@
   };
 
   const garantiaSec = d => {
-    if (!d.garantia || d.estado === 'cancelado') return '';
+    if (!d.garantia || d.estado === 'cancelado' || noRep(d)) return '';
     const texto = garantia(d.garantia, d.fecha_entrega);
-    const cls = !d.fecha_entrega ? '' : texto.startsWith('Garantía vencida') ? 'expired' : 'ok';
+    const cls = !d.fecha_entrega || texto.includes('sin garantía') ? '' : texto.startsWith('Garantía vencida') ? 'expired' : 'ok';
     return `<div class="warranty ${cls}">${ICONS.shield}<div><div class="warranty-title">Garantía · ${esc(d.garantia)}</div><div class="warranty-text">${esc(texto)}</div></div></div>`;
   };
 
@@ -146,7 +147,7 @@
     if (conf && conf.prueba_fecha === a.fecha) {
       return `<div class="conf done" role="status">✔ Confirmaste el resultado de la prueba el ${esc(fechaHora(conf.fecha))} — ¡Gracias!</div>`;
     }
-    if (!firmada) {
+    if (!firmada && !['cancelado', 'entregado'].includes(d.estado)) {
       return `<div class="conf" id="confirmBox"><b>Revisa el resultado de la prueba que le hicimos a tu equipo.</b><div class="small">Si estás de acuerdo con cómo lo recibimos, confírmalo aquí. Si algo no coincide, escríbenos por WhatsApp antes de confirmar.</div><button type="button" id="confirmBtn">✔ Estoy de acuerdo</button><div class="conf-err" id="confirmErr" aria-live="polite"></div></div>`;
     }
     return '';
@@ -169,7 +170,7 @@
     }
 
     const chips = keys.length ? `<div class="chips" aria-label="Resumen de pruebas">
-      <span class="chip ok">✓ ${okCount} OK</span>
+      <span class="chip ok">✓ ${okCount} ${okCount === 1 ? 'funciona' : 'funcionan'}</span>
       <span class="chip bad${badCount === 0 ? ' zero' : ''}">✗ ${badCount} ${badCount === 1 ? 'falla' : 'fallas'}</span>
       ${(a && b) || repCount > 0 ? `<span class="chip rep">🔧 ${repCount} ${repCount === 1 ? 'reparado' : 'reparados'}</span>` : ''}
       ${npCount > 0 ? `<span class="chip np">⏻ ${npCount} sin probar</span>` : ''}
@@ -191,7 +192,7 @@
     </details>` : '';
 
     const fir = (x, t) => x && imgData(x.img)
-      ? `<div class="firma"><div class="label">${t}</div><img src="${imgData(x.img)}" alt="Firma"><div class="small">${esc(x.nombre)}${x.fecha ? ' · ' + esc(fechaHora(x.fecha)) : ''}</div>${x.texto ? `<pre>${esc(String(x.texto).replace(/ \(serie (?:[^()\n]|\([^()\n]*\))*\)/g, ''))}</pre>` : ''}</div>`
+      ? `<div class="firma"><div class="label">${t}</div><img src="${imgData(x.img)}" alt="${t}"><div class="small">${esc(x.nombre)}${x.fecha ? ' · ' + esc(fechaHora(x.fecha)) : ''}</div>${x.texto ? `<pre>${esc(String(x.texto).replace(/ \(serie (?:[^()\n]|\([^()\n]*\))*\)/g, ''))}</pre>` : ''}</div>`
       : '';
 
     const meta = [];
@@ -246,11 +247,11 @@
 
   /* Ruta de reparación animada: 6 etapas */
   var STAGES = [
-    ['Recibido','Tu equipo está en','Ya quedó registrado en el taller.','<path d="M4 12h12M11 7l5 5-5 5M20 4v16"/>'],
+    ['Recibido','Tu equipo fue','Ya quedó registrado en el taller.','<path d="M4 12h12M11 7l5 5-5 5M20 4v16"/>'],
     ['Diagnóstico','Tu equipo está en','Lo estamos revisando para encontrar la causa de la falla.','<circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4 4"/>'],
     ['Esperando pieza','Tu equipo está','El trabajo sigue en cuanto llegue la pieza.','<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/>'],
     ['En reparación','Tu equipo está','Estamos trabajando en tu equipo.','<path d="M14 2 5 13h6l-1 9 9-12h-6l1-8Z"/>'],
-    ['Listo','Tu equipo está','La reparación terminó. Ya puedes pasar por él.','<path d="m5 12 4 4L19 6"/>'],
+    ['Listo','Tu equipo está','La reparación terminó. Ya puedes pasar por tu equipo.','<path d="m5 12 4 4L19 6"/>'],
     ['Entregado','Tu equipo fue','Gracias por confiar en Francisco Tech Lab.','<path d="M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.8 6.4 20l1.3-6.2L3 9.5l6.3-.7Z"/>']
   ];
   var STAGE_OF = { recibido:0, diagnostico:1, esperando_pieza:2, en_reparacion:3, listo:4, entregado:5 };
@@ -290,7 +291,7 @@
     if (nr) { head = 'Revisamos tu equipo'; em = nr; body = noRepText(d); }
     else if (i !== undefined) { head = STAGES[i][1]; em = STAGES[i][0]; body = STAGES[i][2]; if (i === 1 && partes(d).rep) body = 'Ya sabemos qué necesita: ' + partes(d).nombre + '.'; }
     else return '<h1>' + esc(equipo) + '</h1><div class="status-row"><span class="status-pill ' + info.cls + '">' + info.icon + '<span>' + esc(info.label) + '</span></span></div>';
-    return '<h1>' + esc(head) + ' <em>' + esc(em) + '</em></h1><p class="h-body">' + esc(body) + '</p><div class="status-row"><span class="status-pill">' + esc(equipo) + '</span></div>';
+    return '<h1>' + esc(head) + ' <em class="' + (nr ? 'mal' : i === 2 ? 'espera' : i === 4 ? 'listo' : '') + '">' + esc(em) + '</em></h1>' + (nr || (i === 1 && partes(d).rep) ? '<p class="h-body">' + esc(body) + '</p>' : '') + '<div class="status-row"><span class="status-pill">' + esc(equipo) + '</span></div>';
   }
   function stamp(text) {
     var spec = text === 'Requiere servicio especializado', c = spec ? '#fbbf24' : '#f87171', bg = spec ? '#2b2210' : '#2d1517';
@@ -311,7 +312,7 @@
   function journeyHtml(d) {
     var list = stagesFor(d);
     if (STAGE_OF[d.estado] === undefined && !noRep(d)) return '';
-    return '<section class="dev"><div class="dev-head"><span>En mesa de trabajo</span><button type="button" id="replayBtn">Ver de nuevo</button></div>' +
+    return '<section class="dev"><div class="dev-head"><span>Tu equipo en el taller</span><button type="button" id="replayBtn">Ver de nuevo</button></div>' +
       '<div class="dev-art" id="devArt" aria-hidden="true"></div><div class="dev-foot"><strong id="devStage"></strong><span>' + esc([d.marca, d.modelo].filter(Boolean).join(' ')) + '</span></div></section>' +
       '<section class="route" aria-label="Ruta de reparación"><div class="track" style="grid-template-columns:repeat(' + list.length + ',minmax(0,1fr))"><div class="rail" style="left:' + (50 / list.length) + '%;width:' + (100 - 100 / list.length) + '%"></div><div class="rail-lit" id="railLit" style="left:' + (50 / list.length) + '%"></div>' +
       list.map(function (s) { return '<div class="step"><span class="node"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + s[3] + '</svg></span><small>' + s[0] + '</small></div>'; }).join('') +
@@ -389,9 +390,9 @@
         <h2>Tu reparación</h2>
         <div class="grid">
           ${pz.sintoma ? `<div class="field"><div class="label">Lo que nos contaste</div><div class="value">${esc(pz.sintoma)}</div></div>` : ''}
-          <div class="field"><div class="label">${hecho ? 'Trabajo realizado' : 'Reparación'}</div><div class="value">${esc(noRep(d) ? d.trabajo_realizado : pz.rep || (hecho ? '—' : 'Por definir con el diagnóstico'))}</div></div>
+          <div class="field"><div class="label">${noRep(d) || d.estado === 'cancelado' ? 'Resultado' : hecho ? 'Trabajo realizado' : 'Reparación'}</div><div class="value">${esc(noRep(d) ? d.trabajo_realizado : d.estado === 'cancelado' ? pz.rep || 'Orden cancelada' : pz.rep || (hecho ? '—' : ['esperando_pieza', 'en_reparacion'].includes(d.estado) ? 'En proceso' : 'Por definir con el diagnóstico'))}</div></div>
           <div class="field"><div class="label">Fecha de ingreso</div><div class="value">${esc(fIngreso)}</div></div>
-          <div class="field"><div class="label">Fecha de entrega</div><div class="value">${esc(fEntrega)}</div></div>
+          ${d.estado === 'cancelado' && !d.fecha_entrega ? '' : `<div class="field"><div class="label">Fecha de entrega</div><div class="value">${esc(fEntrega)}</div></div>`}
         </div>
         ${garantiaSec(d)}
       </section>
@@ -406,17 +407,18 @@
 
   const skeletonHtml = content.innerHTML;
 
+  const botonWa = (texto, cls) => `<a class="${cls}" target="_blank" rel="noopener" href="https://wa.me/523329726099?text=${encodeURIComponent(texto)}">Escríbenos por WhatsApp</a>`;
   const aviso = (t, m) => {
     content.removeAttribute('aria-busy');
     content.removeAttribute('aria-label');
-    content.innerHTML = `<section class="card notice"><h1>${esc(t)}</h1><p class="small">${esc(m)}</p><button type="button" id="retryBtn" class="btn-primary">Intentar de nuevo</button></section>`;
+    content.innerHTML = `<section class="card notice"><h1>${esc(t)}</h1><p class="small">${esc(m)}</p><div class="acciones"><button type="button" id="retryBtn" class="btn-primary">Intentar de nuevo</button>${botonWa('Hola, no puedo abrir el seguimiento de mi equipo.', 'btn-2')}</div></section>`;
   };
 
   const invalid = () => {
     refreshBtn.classList.add('hidden');
     content.removeAttribute('aria-busy');
     content.removeAttribute('aria-label');
-    content.innerHTML = '<section class="card notice"><h1>Este enlace no está disponible</h1><p class="small">Revisa que hayas abierto el enlace completo. Si necesitas ayuda, escríbenos por WhatsApp y con gusto te atendemos.</p></section>';
+    content.innerHTML = '<section class="card notice"><h1>Este enlace no está disponible</h1><p class="small">Revisa que hayas abierto el enlace completo. Si necesitas ayuda, escríbenos por WhatsApp y con gusto te atendemos.</p><div class="acciones">' + botonWa('Hola, el enlace de mi reparación no me abre.', 'btn-primary') + '</div></section>';
   };
 
   const openViewer = idx => {
@@ -488,7 +490,7 @@
           body: JSON.stringify({ c: code, accion: 'confirmar' })
         });
         const resData = await r.json().catch(() => ({}));
-        if (!r.ok) throw r.status === 409 ? resData.error : 0;
+        if (!r.ok) throw resData.error || 0;
         const conf = resData && resData.confirmacion && resData.confirmacion.fecha
           ? resData.confirmacion
           : { fecha: new Date().toISOString(), prueba_fecha: currentData?.pruebas?.ingreso?.fecha || '' };
@@ -528,7 +530,7 @@
       if (res.status === 410) throw Error('vencido');
       if (res.status === 404 || res.status === 400 || res.status === 403) throw Error('no existe');
       if (!res.ok) throw Error('servidor');
-      const d = await res.json();
+      const d = await res.json().catch(() => { throw Error('servidor'); });
       renderOrder(d);
       if (manual) {
         refreshMsg.textContent = 'Seguimiento actualizado';
@@ -537,8 +539,8 @@
     } catch (e) {
       if (e && e.message === 'vencido') {
         aviso('Este enlace ya terminó', 'La garantía de tu reparación venció y el seguimiento se cerró. Si necesitas algo de tu equipo, escríbenos por WhatsApp.');
-        const b = content.querySelector('button');
-        if (b) b.outerHTML = '<a class="btn-primary" target="_blank" rel="noopener" href="https://wa.me/523329726099">Escríbenos por WhatsApp</a>';
+        refreshBtn.classList.add('hidden');
+        content.querySelector('.acciones').innerHTML = botonWa('Hola, necesito ayuda con mi equipo.', 'btn-primary');
       } else if (currentData && manual) {
         refreshMsg.className = 'refresh-msg err';
         refreshMsg.textContent = e && e.message === 'red'
@@ -575,7 +577,8 @@
     const card = document.createElement('section');
     card.className = 'card';
     card.innerHTML = `<a class="btn-primary" data-support-wa="1" target="_blank" rel="noopener" href="https://wa.me/523329726099?text=${encodeURIComponent(`Hola, necesito ayuda con mi orden #${order}.`)}">Escríbenos por WhatsApp</a>`;
-    content.append(card);
+    const pie = content.querySelector('.footer');
+    if (pie) pie.before(card); else content.append(card);
   };
   new MutationObserver(mount).observe(document.getElementById('content'), { childList: true });
 })();
