@@ -21,7 +21,7 @@
  addEventListener('online',()=>{if($('#avisoRed')&&!$('#repForm'))draw()});
 
  // ---------- Secciones nuevas del menú ----------
- const SECCIONES={Pendientes:pendientesView,Gastos:gastosView,Respaldos:v=>respaldosView(v),Dispositivos:dispositivosView,Papelera:papeleraView},SUELTAS={'Buscar refacción':v=>buscadorView(v)};
+ const SECCIONES={Pendientes:pendientesView,Gastos:gastosView,Respaldos:v=>respaldosView(v),Dispositivos:dispositivosView,Papelera:papeleraView},SUELTAS={'Buscar refacción':v=>buscadorView(v)};window.SECCIONES_TALLER=SECCIONES;
  const _tabs=initTabs;initTabs=function(){_tabs();if(!Nube.session)return;const host=$('#tabs .desktop-more-list')||$('#tabs');if(!host)return;
   for(const n of Object.keys(SECCIONES)){if([...host.querySelectorAll('.tab')].some(b=>b.dataset.sec===n))continue;const b=document.createElement('button');b.className='tab'+(tab===n?' active':'');b.dataset.sec=n;b.textContent=n;b.onclick=()=>tabset(n);host.append(b)}
   if(SUELTAS[tab])$('#pageTitle').textContent=tab;if(SECCIONES[tab]){$('#pageTitle').textContent=tab;$('#tabs .desktop-more')?.classList.add('open')}};

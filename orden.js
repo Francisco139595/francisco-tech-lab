@@ -20,6 +20,7 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const EST = { ok:'✓ Funciona', bad:'✗ No funciona', np:'⏻ No se pudo probar', na:'—' };
   const TIPOS = { celular:'Celular', tablet:'Tablet', laptop:'Laptop', pc:'PC', bocina:'Bocina', consola:'Consola', smartwatch:'Smartwatch' };
+  const PIEZA = { original:'Original nueva', generica:'Genérica nueva', reacondicionada:'Reacondicionada', usada:'Usada' };
   const isVideo = src => /\.(mp4|webm|mov|m4v)(\?|$)/i.test(String(src || ''));
   const imgData = x => typeof x === 'string' && x.startsWith('data:image/png;base64,') ? x : '';
 
@@ -391,6 +392,7 @@
         <div class="grid">
           ${pz.sintoma ? `<div class="field"><div class="label">Lo que nos contaste</div><div class="value">${esc(pz.sintoma)}</div></div>` : ''}
           <div class="field"><div class="label">${noRep(d) || d.estado === 'cancelado' ? 'Resultado' : hecho ? 'Trabajo realizado' : 'Reparación'}</div><div class="value">${esc(noRep(d) ? d.trabajo_realizado : d.estado === 'cancelado' ? pz.rep || 'Orden cancelada' : pz.rep || (hecho ? '—' : ['esperando_pieza', 'en_reparacion'].includes(d.estado) ? 'En proceso' : 'Por definir con el diagnóstico'))}</div></div>
+          ${!noRep(d) && d.estado !== 'cancelado' && d.estado !== 'recibido' && PIEZA[d.pieza] ? `<div class="field"><div class="label">Tipo de pieza</div><div class="value">${PIEZA[d.pieza]}</div></div>` : ''}
           <div class="field"><div class="label">Fecha de ingreso</div><div class="value">${esc(fIngreso)}</div></div>
           ${d.estado === 'cancelado' && !d.fecha_entrega ? '' : `<div class="field"><div class="label">Fecha de entrega</div><div class="value">${esc(fEntrega)}</div></div>`}
         </div>

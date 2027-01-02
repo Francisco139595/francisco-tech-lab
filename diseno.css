@@ -58,3 +58,10 @@ body[data-tab=Clientes] #view>section.panel:first-child,body[data-tab=Cotizacion
 #abonosBox.plegada>#abonosBody,#garantiaBox.plegada>#garantiaBody{display:block!important}
 .ref-motion-card button.danger{margin-left:auto}.ref-motion-card .row.space,.ref-motion-card .row.space>.row{width:100%}
 @media(max-width:350px){.dia-actions>button{padding:0 8px!important;font-size:13px}.dia-actions>button .ic{display:none}}
+/* Caja, mensajes y compras */
+.cj-sin dt,.cj-sin dd{color:#fbbf24}.cj-modos{margin:12px 0}#cjFecha{width:auto;max-width:170px}
+.mj>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:12px}.mj>summary small{color:var(--muted)}.mj[open]>summary{margin-bottom:10px}.mj-datos{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}.mj-datos button{width:auto;min-height:38px!important;padding:4px 11px;font-size:13px}.mj textarea{width:100%;resize:vertical}
+.mj-res{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px}.mj-res label{flex:1 1 240px}.dr-pasos{padding-left:22px;display:grid;gap:12px;line-height:1.5}.dr-pasos button{margin-top:6px}
+@media(max-width:767px){#view .fila{flex-wrap:wrap}#cmLista .fila>.pen-check{flex:1 1 100%}}
+#view .row.space>button:not(.primary){height:44px;min-height:44px;align-self:center}
+#tabs,.sidebar{scrollbar-width:thin;scrollbar-color:#275057 transparent}.desktop-more.open .desktop-more-list{display:flex!important;flex-direction:column}.desktop-more-list [data-sec=Caja]{order:-3}.desktop-more-list [data-sec=Compras]{order:-2}
