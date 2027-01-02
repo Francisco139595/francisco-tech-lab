@@ -127,7 +127,7 @@
   $('#disLista').onclick=async e=>{const b=e.target.closest('[data-d]');if(!b||!await preguntar('¿Desconectar este aparato?\nDejará de ver los datos del taller. Lo puedes volver a conectar con otro código.',{peligro:true,ok:'Desconectar'}))return;try{await Nube.rest('/rest/v1/dispositivos?id=eq.'+b.dataset.d,{method:'DELETE'});previos=null;carga()}catch(x){toast(x.message)}};carga()}
  // App de Android: recibe su propia llave para el widget y los avisos.
  if(window.TallerApp){const env=m=>TallerApp.postMessage(JSON.stringify(m));TallerApp.addEventListener('message',async e=>{let m;try{m=JSON.parse(e.data)}catch{return}if(m.t==='estado'&&!m.vinculada&&Nube.session)try{env({t:'llave',llave:await Nube.rpc('crear_dispositivo',{p_nombre:'App del teléfono'}),url:window.TALLER_CONFIG.supabaseUrl,clave:window.TALLER_CONFIG.supabasePublishableKey})}catch{}});
-  setTimeout(()=>env({t:'hola'}),2500);const c=Nube.cerrarSesion;Nube.cerrarSesion=()=>{env({t:'salir'});return c()};
+  setTimeout(()=>env({t:'hola'}),2500);const en=Nube.entrar;Nube.entrar=async function(){const r=await en.apply(Nube,arguments);setTimeout(()=>env({t:'hola'}),1200);return r};const c=Nube.cerrarSesion;Nube.cerrarSesion=()=>{env({t:'salir'});return c()};
   const abrir=window.open;window.open=function(u){if(u)return abrir.apply(window,arguments);let h='';return{document:{write:x=>{h+=x},close(){}},focus(){},print:()=>env({t:'imprimir',html:h})}};window.print=()=>env({t:'imprimir'})}
 
  // ---------- Nombre para lectores de pantalla en campos que solo tenían texto de ejemplo ----------
