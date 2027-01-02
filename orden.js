@@ -271,10 +271,24 @@
       : 'Revisamos tu equipo y necesita herramientas especializadas. Te recomendamos llevarlo a un centro especializado.';
     return base + (m ? ' Motivo: ' + m[1].trim() + '.' : '');
   }
+  /* Lo que contó el cliente y lo que se le va a hacer son cosas distintas: la reparación aparece hasta el diagnóstico. */
+  var ES_ARREGLO = /^\s*(cambio|reemplazo|reparaci[oó]n|instalaci[oó]n|desbloqueo|limpieza|mantenimiento|sustituci[oó]n|formateo|service\s*pack)(?![a-záéíóúñ])/i;
+  function corta(t, n) { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).trim() + '…' : t; }
+  function minus(t) { return /^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t; }
+  function partes(d) {
+    var type = artType(d.tipo_equipo), falla = String(d.falla_reportada || '').trim(), arreglo = ES_ARREGLO.test(falla), adivina = window.guessFault || function () { return ''; };
+    var noVa = noRep(d) || /^\s*(no\s+(conviene|se\s+pudo)|requiere\s+servicio)/i.test(d.trabajo_realizado || ''), rep = (noVa ? '' : String(d.trabajo_realizado || '').trim()) || (arreglo ? falla : ''), sintoma = arreglo ? '' : falla, k = rep ? adivina(type, rep) : '';
+    /* Lo que se ve roto a simple vista no espera al diagnóstico. */
+    var kk = k || (arreglo ? adivina(type, falla) : ''), daños = [].concat(d.condicion || []).join(' ').toLowerCase();
+    var visto = /pantalla rota/.test(daños) ? 'pantalla' : /tapa trasera rota/.test(daños) ? 'tapa' : /bisagra/.test(daños) ? 'bisagra' : '';
+    var evidente = ['pantalla', 'tapa', 'bisagra'].indexOf(kk) >= 0 && (arreglo || visto === kk || adivina(type, falla) === kk) ? kk : '';
+    if (d.estado === 'recibido' && !evidente) rep = '';
+    return { type: type, sintoma: sintoma, evidente: evidente, fSintoma: adivina(type, sintoma) || evidente || (sintoma ? '' : visto), rep: rep, fRep: k || adivina(type, falla), nombre: rep ? minus((k && window.deviceRepair && window.deviceRepair(type, k)) || corta(rep.split(/[.\n]/)[0], 48)) : '' };
+  }
   function heroBody(d, info, equipo) {
     var nr = noRep(d), i = STAGE_OF[d.estado], head, em, body;
     if (nr) { head = 'Revisamos tu equipo'; em = nr; body = noRepText(d); }
-    else if (i !== undefined) { head = STAGES[i][1]; em = STAGES[i][0]; body = STAGES[i][2]; }
+    else if (i !== undefined) { head = STAGES[i][1]; em = STAGES[i][0]; body = STAGES[i][2]; if (i === 1 && partes(d).rep) body = 'Ya sabemos qué necesita: ' + partes(d).nombre + '.'; }
     else return '<h1>' + esc(equipo) + '</h1><div class="status-row"><span class="status-pill ' + info.cls + '">' + info.icon + '<span>' + esc(info.label) + '</span></span></div>';
     return '<h1>' + esc(head) + ' <em>' + esc(em) + '</em></h1><p class="h-body">' + esc(body) + '</p><div class="status-row"><span class="status-pill">' + esc(equipo) + '</span></div>';
   }
@@ -308,8 +322,11 @@
     if (!box) return;
     var nr = art.noRep, list = art.list, n = list.length;
     if (window.deviceArt) {
-      var svg = window.deviceArt(art.type, nr ? Math.min(i, 1) : i === 2 ? 3 : i === 3 ? 2 : i, art.fault);
-      if (nr && i >= 2) svg = i === 3 ? window.deviceArt(art.type, 5, art.fault) : svg.replace('</svg>', stamp(nr) + '</svg>');
+      var p = art.partes, conRep = !nr && p.rep && i > 0, falla = i > 1 || conRep ? p.fRep : p.fSintoma, rotulo = '';
+      if (i === 1 && conRep) rotulo = 'Diagnóstico: ' + corta(p.nombre, 34);
+      else if (i < 2 && !falla && p.sintoma) rotulo = (i ? 'Revisando: ' : 'Recibido: ') + minus(corta(p.sintoma, 32));
+      var svg = window.deviceArt(art.type, nr ? Math.min(i, 1) : i === 2 ? 3 : i === 3 ? 2 : i, falla, rotulo);
+      if (nr && i >= 2) svg = i === 3 ? window.deviceArt(art.type, 5, falla) : svg.replace('</svg>', stamp(nr) + '</svg>');
       box.innerHTML = svg;
     }
     document.getElementById('devStage').textContent = list[i][0];
@@ -336,9 +353,8 @@
     clearTimeout(journeyTimer); journeyTimer = null;
     var nr = noRep(d), i = nr ? (d.estado === 'entregado' ? 3 : 2) : STAGE_OF[d.estado];
     if (i === undefined) return;
-    var type = artType(d.tipo_equipo), fault = '';
-    if (window.guessFault) fault = window.guessFault(type, d.falla_reportada || '') || window.guessFault(type, d.trabajo_realizado || '');
-    art = { type: type, fault: fault, target: i, noRep: nr, list: stagesFor(d) };
+    var p = partes(d);
+    art = { type: p.type, partes: p, target: i, noRep: nr, list: stagesFor(d) };
     var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!still && shownState !== d.estado && i > 0) playJourney(); else paintStage(i);
     shownState = d.estado;
@@ -352,14 +368,16 @@
     currentData = d;
     const info = estadoInfo(d.estado);
     const equipo = `${TIPOS[d.tipo_equipo] || 'Equipo'} ${[d.marca, d.modelo].filter(Boolean).join(' ')}`.trim();
+    const pz = partes(d), hecho = ['listo', 'entregado', 'cancelado'].includes(d.estado);
     const fIngreso = fechaDia(d.fecha_ingreso) || '—';
     const fEntrega = fechaDia(d.fecha_entrega) || 'Pendiente';
 
     content.removeAttribute('aria-busy');
     content.removeAttribute('aria-label');
     content.innerHTML = `
+      ${saludoPerico({ nombre: d.nombre, equipo: [d.marca, d.modelo].filter(Boolean).join(' '), estado: noRep(d) ? 'otro' : d.estado === 'diagnostico' && pz.rep ? 'diagnosticado' : d.estado, reparacion: pz.nombre })}
       <section class="hero${info.cancelled ? ' cancelled' : ''}">
-        <div class="eyebrow">${d.nombre ? 'Hola ' + esc(d.nombre) + ' · ' : ''}Orden #${esc(d.folio)}</div>
+        <div class="eyebrow">Orden #${esc(d.folio)}</div>
         ${heroBody(d, info, equipo)}
         <div class="next-box">
           <span class="next-tag">Qué sigue</span>
@@ -370,8 +388,8 @@
       <section class="card">
         <h2>Tu reparación</h2>
         <div class="grid">
-          <div class="field"><div class="label">Falla reportada</div><div class="value">${esc(d.falla_reportada || '—')}</div></div>
-          <div class="field"><div class="label">Trabajo realizado</div><div class="value">${esc(d.trabajo_realizado || 'En proceso')}</div></div>
+          ${pz.sintoma ? `<div class="field"><div class="label">Lo que nos contaste</div><div class="value">${esc(pz.sintoma)}</div></div>` : ''}
+          <div class="field"><div class="label">${hecho ? 'Trabajo realizado' : 'Reparación'}</div><div class="value">${esc(noRep(d) ? d.trabajo_realizado : pz.rep || (hecho ? '—' : 'Por definir con el diagnóstico'))}</div></div>
           <div class="field"><div class="label">Fecha de ingreso</div><div class="value">${esc(fIngreso)}</div></div>
           <div class="field"><div class="label">Fecha de entrega</div><div class="value">${esc(fEntrega)}</div></div>
         </div>

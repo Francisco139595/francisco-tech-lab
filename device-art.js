@@ -285,18 +285,22 @@
   };
   window.deviceFaults = faultsFor;
 
+  /* Cómo lo cuenta el cliente: se usa antes de tener el diagnóstico */
+  const SINTOMA = { pantalla: 'pantalla con daño', bateria: 'la batería falla', carga: 'no carga', software: 'falla del sistema', mojado: 'se mojó', tapa: 'tapa rota', camara: 'falla la cámara', sonido: 'falla el sonido', botones: 'fallan los botones', encendido: 'no enciende', cuenta: 'está bloqueado', limpieza: 'se calienta', teclado: 'falla el teclado', bisagra: 'bisagra dañada', disco_hdd: 'falla el disco', disco_ssd: 'falla el disco', disco_ssdssd: 'falla el disco', disco_m2: 'falla el disco', sistema: 'no inicia', ram: 'va lento', fuente: 'no enciende', grafica: 'falla la imagen', control: 'falla la palanca', lector: 'no lee discos', hdmi: 'sin señal de video', bluetooth: 'no se conecta' };
+  window.deviceRepair = (type, k) => F[k] && F[k].on.split(' ').includes(type) ? nameOf(type, k) : '';
   const faultScene = (type, stage, k) => {
     const f = F[k], title = nameOf(type, k), name = title.toLowerCase().replace(/windows|linux|google/g, w => w[0].toUpperCase() + w.slice(1)).replace(/frp|ssd|hdmi/g, w => w.toUpperCase());
     const sym = f.sym(type);
     const front = device[type]() + sym;
-    if (stage === 0) return ['Recibido: ' + name, fit(front, -12, 26, .76, 'da-in') + `<g class="da-in2">${r(262, 46, 82, 112, 8, '#f4fbf9', L, 2)}${r(284, 38, 38, 16, 5, M, D, 2)}${t(303, 76, 'ORDEN', 13, D)}${p('M274 90h58M274 102h58M274 114h38', 'none', '#7d9598', 4)}${c(303, 138, 13, G, D, 2)}${p('M296 138l5 5 9-10', 'none', D, 3.5)}</g>`];
-    if (stage === 1) return ['Revisando: ' + name, fit(front, 36, 12, .8) + `<g class="da-search">${p('M232 140l46 46', 'none', M, 15)}${c(204, 112, 42, 'rgba(63,245,207,.14)', W, 7)}${p('M180 98q8-16 26-17', 'none', W, 4)}</g>`];
+    if (stage === 0) return ['Recibido: ' + (SINTOMA[k] || name), fit(front, -12, 26, .76, 'da-in') + `<g class="da-in2">${r(262, 46, 82, 112, 8, '#f4fbf9', L, 2)}${r(284, 38, 38, 16, 5, M, D, 2)}${t(303, 76, 'ORDEN', 13, D)}${p('M274 90h58M274 102h58M274 114h38', 'none', '#7d9598', 4)}${c(303, 138, 13, G, D, 2)}${p('M296 138l5 5 9-10', 'none', D, 3.5)}</g>`];
+    if (stage === 1) return ['Revisando: ' + (SINTOMA[k] || name), fit(front, 36, 12, .8) + `<g class="da-search">${p('M232 140l46 46', 'none', M, 15)}${c(204, 112, 42, 'rgba(63,245,207,.14)', W, 7)}${p('M180 98q8-16 26-17', 'none', W, 4)}</g>`];
     if (stage === 2) return [title, `<g class="da-in">${f.fix(type)}</g>`];
     if (stage === 3) return ['Esperando refacción', waiting(front, f.part)];
     return null;
   };
 
-  window.deviceArt = (type, stage, fault) => {
+  /* texto (opcional) reemplaza el rótulo del dibujo */
+  window.deviceArt = (type, stage, fault, texto) => {
     if (!device[type]) type = 'Laptop';
     stage = Math.max(0, Math.min(5, stage | 0));
     let [label, draw] = scenes[stage];
@@ -305,6 +309,7 @@
       if (sc) { label = sc[0]; const html = sc[1]; draw = () => html; }
       else if (stage === 4) label = nameOf(type, fault) + ': listo y probado';
     }
+    if (texto) { const previo = label, hacer = draw; label = String(texto).replace(/[<>&"]/g, ''); draw = (...a) => hacer(...a).split(previo).join(label); }
     return `<svg class="da-art" viewBox="0 0 360 234" role="img" aria-label="${type}: ${label}"><style>${css}.da-bar{animation:da-bar 3.6s ease-in-out infinite;transform-box:fill-box;transform-origin:left}@keyframes da-bar{0%{transform:scaleX(.03)}85%,100%{transform:scaleX(1)}}.da-usb{animation:da-usb 4s ease-in-out infinite}@keyframes da-usb{0%,8%{transform:translateX(44px)}28%,92%{transform:none}100%{transform:translateX(44px)}}.da-data path{stroke-dasharray:2 11;animation:da-flow 4s linear infinite}@keyframes da-flow{0%,28%{opacity:0;stroke-dashoffset:0}34%,90%{opacity:1}96%,100%{opacity:0;stroke-dashoffset:-156}}.da-led{animation:da-led 4s linear infinite}@keyframes da-led{0%,27%{opacity:0}30%,92%{opacity:1}96%,100%{opacity:0}}.da-new{animation:da-new 2.4s ease-in-out infinite}@keyframes da-new{0%{transform:translateX(18px)}45%,100%{transform:none}}</style>${draw(type)}${t(180, 228, label, 15, L)}</svg>`;
   };
 })();

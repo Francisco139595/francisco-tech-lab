@@ -233,3 +233,12 @@ body{background-color:var(--bg);background-image:linear-gradient(#20e0c20c 1px,t
 @keyframes nrs{from{transform:scale(2.4) rotate(-20deg);opacity:0}to{transform:none;opacity:1}}
 @keyframes nodep{50%{box-shadow:0 0 0 9px #18e0c208,0 0 28px #18e0c288}}
 @media(prefers-reduced-motion:reduce){.step.cur .node{animation:none}.rail-lit{transition:none}}
+/* Mascota */
+.marca-img{flex:none}.notice-perico{display:block;width:140px;height:auto;margin:0 auto 14px}
+.saludo{display:grid;grid-template-columns:128px minmax(0,1fr);align-items:center;gap:10px;margin:14px 0 -4px}
+.saludo-ave{padding:0;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:20px}.saludo-ave img{display:block;width:128px;height:auto}.saludo-ave:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.saludo-globo{position:relative;padding:14px 16px;border:1px solid #1c5960;border-radius:18px;background:#123138;min-height:84px;align-self:center}.saludo-globo::before{content:"";position:absolute;left:-8px;top:50%;width:14px;height:14px;margin-top:-16px;background:#123138;border-left:1px solid #1c5960;border-bottom:1px solid #1c5960;transform:rotate(45deg)}
+.saludo-globo b{display:block;font-size:18px;color:var(--primary);line-height:1.25;overflow-wrap:anywhere}.saludo-globo p{margin:5px 0 0;font-size:15px;line-height:1.45;overflow-wrap:anywhere}
+.saludo.entra .saludo-ave{animation:vuela .9s cubic-bezier(.2,.8,.3,1) both}.saludo.entra .saludo-globo{transform-origin:left center;animation:globo .35s .7s cubic-bezier(.2,.8,.3,1) both}.saludo-ave.salta img{animation:salta .5s ease-out 2}
+@keyframes vuela{0%{transform:translate(-150px,-70px) rotate(-18deg);opacity:0}60%{transform:translate(6px,-16px) rotate(5deg);opacity:1}100%{transform:none}}@keyframes globo{from{transform:scale(.7);opacity:0}}@keyframes salta{40%{transform:translateY(-16px) rotate(-5deg)}}
+@media(max-width:360px){.saludo{grid-template-columns:104px minmax(0,1fr)}.saludo-ave img{width:104px}}@media(prefers-reduced-motion:reduce){.saludo *{animation:none!important}}
