@@ -322,6 +322,7 @@ function firmaEquipo(){let f=$('#repForm');if(!f)return'el equipo';let t=pruebaT
 function firmaTexto(fase){let d=pruebaData(),a=d.ingreso,b=d.entrega,f=$('#repForm'),eq=firmaEquipo(),L=[];
 const lista=(x,v)=>Object.keys(x?.items||{}).filter(k=>x.items[k]===v);
 if(fase==='recibir'){L.push(`Entrego ${eq} en el estado físico que muestran las fotos de ingreso y autorizo su revisión y reparación.`);
+const dn=String(f?.elements.detail_condicion?.value||'').trim(),dx=String(f?.elements.detail_condicion_nota?.value||'').trim();if(/^sin daños/i.test(dn))L.push('Revisado por fuera al recibirlo: sin daños a la vista'+(dx?`. ${dx}`:'')+'.');else if(dn||dx)L.push(`Daños que ya traía al recibirlo: ${[dn.toLowerCase(),dx].filter(Boolean).join('; ')}.`);
 if(!a)L.push('Las pruebas de funcionamiento se harán después. El taller me enviará el resultado por WhatsApp para que lo confirme; las fallas que aparezcan en esa prueba se considerarán anteriores a la reparación.');
 else{let bad=lista(a,'bad'),np=lista(a,'np');L.push(`Las pruebas de funcionamiento se hicieron en mi presencia y estoy de acuerdo con el resultado${bad.length?`; no funciona: ${bad.join(', ')}`:': todo lo probado funciona'}.`);
 if(np.length)L.push(`No se pudo probar: ${np.join(', ')}. Entiendo que esas funciones no se verificaron al recibir el equipo y que el taller no responde por fallas en ellas que no estén relacionadas con la reparación.`)}

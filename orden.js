@@ -378,6 +378,7 @@
         ${garantiaSec(d)}
       </section>
       ${pruebaSec(d)}
+      ${Array.isArray(d.condicion) && d.condicion.length ? `<section class="card"><h2>Cómo lo recibimos</h2><div class="field"><div class="value">${d.condicion.map(esc).join('<br>')}</div></div></section>` : ''}
       ${mediaSec(d, info)}
       <p class="small footer">Gracias por confiar en Francisco Tech Lab 🙌</p>
     `;
