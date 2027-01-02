@@ -47,3 +47,9 @@ a.button{display:inline-flex;align-items:center;justify-content:center;border:1p
 .cot-resp dl{margin:12px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:12px}.cot-resp dt{font-size:13px;color:var(--muted)}.cot-resp dd{margin:2px 0 0;overflow-wrap:anywhere;white-space:pre-line}
 .cot-mas{margin-top:10px}.cot-mas summary{cursor:pointer;color:var(--muted);min-height:40px;display:flex;align-items:center;font-size:14px}.cot-mas summary::before{content:"›";margin-right:8px;transition:transform .2s}.cot-mas[open] summary::before{transform:rotate(90deg)}
 #quoteSearch{margin:12px 0}
+/* Rapidez: al refrescar datos no se repiten las animaciones de entrada; las órdenes fuera de pantalla no se pintan */
+.sin-entrada #view,.sin-entrada #view *{animation-duration:0s!important;animation-delay:0s!important}
+.order-row,.cot-card{content-visibility:auto;contain-intrinsic-size:auto 150px}
+#avisoDatos{position:fixed;left:50%;translate:-50% 0;bottom:calc(92px + env(safe-area-inset-bottom));z-index:60;min-height:44px;padding:10px 18px;border-radius:999px;background:var(--accent);border:0;color:#041312;font-weight:700;box-shadow:0 8px 24px #0006}
+body.cargando::before{content:"";position:fixed;z-index:99;top:0;left:0;height:3px;width:40%;border-radius:3px;background:linear-gradient(90deg,transparent,#18e0c2);animation:cargando 1s linear infinite}@keyframes cargando{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+body.sin-entrada,body.sin-entrada *{overflow-anchor:none}

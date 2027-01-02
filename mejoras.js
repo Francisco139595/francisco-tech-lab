@@ -25,8 +25,27 @@
  const _tabs=initTabs;initTabs=function(){_tabs();if(!Nube.session)return;const host=$('#tabs .desktop-more-list')||$('#tabs');if(!host)return;
   for(const n of Object.keys(SECCIONES)){if([...host.querySelectorAll('.tab')].some(b=>b.dataset.sec===n))continue;const b=document.createElement('button');b.className='tab'+(tab===n?' active':'');b.dataset.sec=n;b.textContent=n;b.onclick=()=>tabset(n);host.append(b)}
   if(SUELTAS[tab])$('#pageTitle').textContent=tab;if(SECCIONES[tab]){$('#pageTitle').textContent=tab;$('#tabs .desktop-more')?.classList.add('open')}};
- const _draw=draw;draw=function(){document.body.dataset.tab=tab;const sec=SECCIONES[tab]||SUELTAS[tab];if(sec){initTabs();sec($('#view'));return}return _draw.apply(this,arguments)};
- const _drawV5=drawV5;drawV5=function(){document.body.dataset.tab=tab;return _drawV5.apply(this,arguments)};
+
+ // ---------- Datos nuevos que llegan por detrás ----------
+ // Se vuelve a dibujar sin animaciones, en el mismo lugar y solo si algo cambió. Nunca encima de lo que se está escribiendo.
+ const LISTAS=new Set(['Reparaciones','Ordenes','Clientes','Estadísticas','Inventario','Gastos','Pendientes','Cotizaciones','Papelera']);let tocada=false,tDatos,tCalma;
+ for(const ev of ['input','click'])document.addEventListener(ev,e=>{if(e.isTrusted&&e.target.closest?.('#view'))tocada=true},true);
+ const quitarAviso=()=>$('#avisoDatos')?.remove();
+ function redibujar(){quitarAviso();const v=$('#view'),y=scrollY,abiertos=new Set([...v.querySelectorAll('details[open]>summary')].map(s=>s.textContent.replace(/[\d.,$]+/g,'').trim()));
+  v.style.minHeight=v.offsetHeight+'px';document.body.classList.add('sin-entrada');v.classList.remove('view-refresh');draw();clearTimeout(tCalma);
+  const fijar=()=>{v.querySelectorAll('details:not([open])>summary').forEach(s=>{if(abiertos.has(s.textContent.replace(/[\d.,$]+/g,'').trim()))s.parentElement.open=true});if(Math.abs(scrollY-y)>2)scrollTo(0,y)};
+  setTimeout(fijar,60);tCalma=setTimeout(()=>{fijar();v.style.minHeight='';document.body.classList.remove('sin-entrada')},500)}
+ async function datosNuevos(){if(!LISTAS.has(tab)||!Nube.session)return;const v=$('#view'),f=document.activeElement,escribe=f&&v.contains(f)&&f.matches('input,textarea,select');
+  if(tab==='Cotizaciones'){if(!$('#quoteRows'))return;try{quotesCache=await api('/rest/v1/cotizaciones?select=*&order=creado.desc');renderQuotes()}catch{}return}
+  if(document.querySelector('dialog[open]')||escribe||tocada&&tab!=='Reparaciones'&&tab!=='Ordenes'){if($('#avisoDatos'))return;const b=document.createElement('button');b.id='avisoDatos';b.type='button';b.textContent='Hay datos nuevos · Actualizar';b.onclick=redibujar;document.body.append(b);return}
+  if(tab==='Ordenes'){const s=$('#filter');if(!s||!$('#items'))return;const y=scrollY,it=$('#items');it.style.minHeight=it.offsetHeight+'px';document.body.classList.add('sin-entrada');s.dispatchEvent(new Event('change'));clearTimeout(tCalma);tCalma=setTimeout(()=>{it.style.minHeight='';document.body.classList.remove('sin-entrada');if(Math.abs(scrollY-y)>2)scrollTo(0,y)},500);return}
+  redibujar()}
+ addEventListener('taller-datos',()=>{clearTimeout(tDatos);tDatos=setTimeout(datosNuevos,150)});
+ // Al tocar una orden se ve de inmediato que está abriendo.
+ const _abrir=openDetail;openDetail=async function(){document.body.classList.add('cargando');try{return await _abrir.apply(this,arguments)}catch(e){toast(e.message)}finally{document.body.classList.remove('cargando')}};
+ const _tsAviso=tabset;tabset=function(){quitarAviso();return _tsAviso.apply(this,arguments)};
+ const _draw=draw;draw=function(){Nube.rapido();tocada=false;document.body.dataset.tab=tab;const sec=SECCIONES[tab]||SUELTAS[tab];if(sec){initTabs();sec($('#view'));return}return _draw.apply(this,arguments)};
+ const _drawV5=drawV5;drawV5=function(){Nube.rapido();tocada=false;document.body.dataset.tab=tab;return _drawV5.apply(this,arguments)};
 
  // ---------- Papelera ----------
  async function papeleraView(v){v.innerHTML='<section class="panel"><h2>Papelera</h2><p class="muted">Las órdenes eliminadas se guardan 30 días con sus fotos. Después se borran solas.</p><div id="papLista">Cargando…</div></section>';

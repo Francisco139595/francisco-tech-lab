@@ -14,7 +14,7 @@
  // ---------- Copia para consultar sin internet (IndexedDB, solo en este dispositivo) ----------
  const DB='taller-offline';let dbp=null;
  const db=()=>dbp||=new Promise((ok,no)=>{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>r.result.createObjectStore('get');r.onsuccess=()=>ok(r.result);r.onerror=()=>{dbp=null;no(r.error)}});
- async function guardarCopia(k,d){try{const t=(await db()).transaction('get','readwrite');t.objectStore('get').put({d,t:Date.now()},k)}catch{}}
+ async function guardarCopia(k,d,t0){try{const t=(await db()).transaction('get','readwrite');t.objectStore('get').put({d,t:t0||Date.now()},k)}catch{}}
  async function leerCopia(k){try{const o=(await db()).transaction('get').objectStore('get');return await new Promise((ok,no)=>{const r=o.get(k);r.onsuccess=()=>ok(r.result||null);r.onerror=()=>no(r.error)})}catch{return null}}
  async function borrarCopias(){try{const d=await db();await new Promise(ok=>{const t=d.transaction('get','readwrite');t.objectStore('get').clear();t.oncomplete=t.onerror=t.onabort=ok})}catch{}}
  function avisarRed(v,fecha){if(v===sinRed&&!v)return;sinRed=v;dispatchEvent(new CustomEvent('taller-red',{detail:{sinRed:v,fecha}}))}
@@ -41,7 +41,30 @@
  async function pedir(path,opt,h){const get=(opt.method||'GET')==='GET';
   try{return await fetch(base()+path,{...opt,headers:h,signal:opt.signal||(get?AbortSignal.timeout(25000):undefined)})}
   catch(e){throw fallo(get?'Sin internet y sin copia guardada de esta consulta.':'Sin internet: no se guardó. Intenta de nuevo cuando tengas conexión.',{red:true})}}
- async function raw(path,opt={},auth=true){
+
+ // ---------- Rapidez: las listas se muestran al instante con lo guardado y se revisan por detrás ----------
+ // Solo aplica a listas y solo mientras se abre una pantalla (rapido()). Abrir, editar, convertir y guardar
+ // siempre leen de la nube. Después de guardar algo, lo anterior a ese momento ya no se usa.
+ const mem=new Map(),vuelo=new Map(),vistas=new Map(),ESC='taller.escrito';let hasta=6000,precarga=0;
+ const escritos=()=>{try{return JSON.parse(localStorage.getItem(ESC)||'{}')}catch{return{}}};
+ const tablasDe=p=>[p.match(/\/rest\/v1\/(\w+)/)?.[1],...[...p.matchAll(/(clientes|fotos|pruebas)\(/g)].map(m=>m[1])];
+ const ultimoCambio=p=>{const e=escritos();return Math.max(e['*']||0,...tablasDe(p).map(t=>e[t]||0))};
+ const esLista=(p,m)=>m==='GET'&&p.startsWith('/rest/v1/')&&!/[?&](id|reparacion_id|token)=eq\.|ilike/.test(p);
+ function anotarCambio(path){const f=path.match(/^\/rest\/v1\/rpc\/(\w+)/)?.[1];if(f&&!['crear_orden','restaurar_respaldo'].includes(f))return;const e=escritos();e[f?'*':tablasDe(path)[0]]=Date.now();try{localStorage.setItem(ESC,JSON.stringify(e))}catch{}vuelo.clear();
+  if(f||/^\/rest\/v1\/(reparaciones|clientes|fotos)\b/.test(path)){clearTimeout(precarga);precarga=setTimeout(()=>{if(session)ordenes(LISTA+'&order=actualizado.desc,id.desc').catch(()=>{})},400)}}
+ // Dos partes de la pantalla que piden lo mismo a la vez comparten una sola consulta.
+ function traer(k,path,opt){if(vuelo.has(k))return vuelo.get(k);const t0=Date.now(),p=red(path,opt).then(d=>{const s=JSON.stringify(d);if(!sinRed&&t0>ultimoCambio(path))mem.set(k,{s,t:t0});return s}).finally(()=>{if(vuelo.get(k)===p)vuelo.delete(k)});vuelo.set(k,p);return p}
+ const revisar=(k,path,opt,antes)=>traer(k,path,opt).then(s=>{const v=vistas.get(k);if(v)v.s=s;if(!sinRed&&s!==antes)dispatchEvent(new CustomEvent('taller-datos'))}).catch(()=>{});
+ async function raw(path,opt={},auth=true){const m=(opt.method||'GET').toUpperCase();
+  if(!auth||!path.startsWith('/rest/v1/'))return red(path,opt,auth);
+  if(m!=='GET'){anotarCambio(path);try{return await red(path,opt,auth)}finally{anotarCambio(path)}}
+  if(!esLista(path,m))return red(path,opt,auth);
+  const k=path+'|'+(opt.headers?.Range||''),c=mem.get(k),vale=t=>t>ultimoCambio(path),ya=Date.now(),abriendo=performance.now()<hasta;
+  if(c&&vale(c.t)&&ya-c.t<4000){if(abriendo)vistas.set(k,{path,opt,s:c.s});return JSON.parse(c.s)}
+  if(abriendo){let g=c&&vale(c.t)?c:null;if(!g){const x=await leerCopia(k);if(x&&vale(x.t)&&ya-x.t<2592e5)g={s:JSON.stringify(x.d)}}
+   if(g){vistas.set(k,{path,opt,s:g.s});revisar(k,path,opt,g.s);return JSON.parse(g.s)}}
+  const s=await traer(k,path,opt);if(abriendo)vistas.set(k,{path,opt,s});return JSON.parse(s)}
+ async function red(path,opt={},auth=true){const inicio=Date.now();
   if(!ready())throw Error('Configura static/config.js con supabaseUrl y supabasePublishableKey.');
   const h={apikey:cfg.supabasePublishableKey,...(opt.headers||{})},poner=()=>{if(auth&&session?.access_token)h.Authorization='Bearer '+session.access_token;else delete h.Authorization};poner();
   const lectura=auth&&path.startsWith('/rest/v1/')&&(opt.method||'GET')==='GET',k=path+'|'+(h.Range||'');
@@ -52,7 +75,7 @@
   if(!r.ok){const d=await r.json().catch(()=>({}));throw fallo(d.msg||d.message||d.error_description||d.error||`Supabase HTTP ${r.status}`,{status:r.status,code:d.code})}
   if(r.status===204)return null;
   const d=await r.json().catch(()=>null);
-  if(lectura&&d&&!/ilike/.test(path))guardarCopia(k,d);
+  if(lectura&&d&&!/ilike/.test(path))guardarCopia(k,d,inicio);
   return d}
 
  // ---------- Tablas ----------
@@ -60,8 +83,8 @@
  const LISTA='select=*,clientes(nombre,telefono,email),fotos(id)';
  // Las órdenes en la papelera no aparecen en ningún lado. Si la base aún no tiene esa columna, sigue sin ella.
  async function ordenes(query){if(!sinPapelera)try{return await rows('reparaciones',query+'&borrado=is.null')}catch(e){if(e.code!=='42703')throw e;sinPapelera=true}return rows('reparaciones',query)}
- async function one(table,id){let a;
-  try{a=await rows(table,`id=eq.${encodeURIComponent(id)}&select=*`)}
+ async function one(table,id,campos='*'){let a;
+  try{a=await rows(table,`id=eq.${encodeURIComponent(id)}&select=${campos}`)}
   catch(e){if(!e.red||table!=='reparaciones')throw e;a=(await ordenes(LISTA+'&order=actualizado.desc,id.desc')).filter(x=>String(x.id)===String(id))}
   if(!a.length)throw Error('Registro no encontrado');return a[0]}
  async function create(table,data){const a=await raw(`/rest/v1/${table}`,{method:'POST',headers:{...JSONH,Prefer:'return=representation'},body:JSON.stringify(data)});if(!a?.[0])throw Error('No se pudo confirmar que se guardó.');return a[0]}
@@ -133,6 +156,7 @@
   borrar:borrarDefinitivo,
   async purgar(){let n=0;for(const x of await rpc('papelera_vencida')||[]){await borrarDefinitivo(typeof x==='object'?x.papelera_vencida??x.id:x);n++}return n}};
 
+ const soloUna=new Map();let abierta=null;
  // ---------- Rutas /api de la app ----------
  const buscar=(campos,term)=>{const v=encodeURIComponent('"*'+String(term).replace(/[\\"]/g,'\\$&')+'*"');return `&or=(${campos.map(c=>`${c}.ilike.${v}`).join(',')})`};
  async function crearOrden(body){const nuevo=body.cliente_nuevo;delete body.cliente_nuevo;if(!nuevo)return create('reparaciones',body);
@@ -154,13 +178,18 @@
     try{return await create('fotos',{reparacion_id:Number(id),etapa:body.etapa,archivo:path,descripcion:body.descripcion||''})}catch(e){if(!e.red)await removeObject(path).catch(()=>{});throw e}}
    if(m==='DELETE'){try{await update('reparaciones',id,{borrado:new Date().toISOString()})}catch(e){if(e.code==='PGRST204'||e.code==='42703')throw Error('La papelera todavía no está activada en la base de datos. No se borró nada.');throw e}return {ok:true}}
    if(m==='PUT'){const forzar=body._forzar;delete body._forzar;delete body.cliente_nuevo;const r=await guardarOrden(id,body,forzar);return {ok:true,actualizado:r.actualizado}}
-   const r=await one('reparaciones',id);anotarVersion(r);recordar(id,r.detalles);const vacio=e=>{if(e.red)return [];throw e};
-   const [c,fs,ps]=await Promise.all([r.cliente_id?one('clientes',r.cliente_id).catch(()=>r.clientes||null):null,rows('fotos',`reparacion_id=eq.${id}&select=*&order=creado.asc`).catch(vacio),rows('pruebas',`reparacion_id=eq.${id}&select=*&order=creado.desc`).catch(vacio)]);
+   if(q.get('solo')){const s=soloUna.get(id);if(s&&Date.now()-s.t<1500&&s.t>ultimoCambio('/rest/v1/reparaciones'))return structuredClone(s.r);const t=Date.now(),r=await one('reparaciones',id);recordar(id,r.detalles);soloUna.set(id,{r,t});return structuredClone(r)}
+   // Abrir una orden pide los mismos datos dos veces seguidas (resumen y formulario): la segunda usa la primera.
+   // Si otro aparato la cambió entre medio, la versión guardada aquí lo detecta al guardar.
+   const a=abierta;if(a&&a.id===id&&Date.now()-a.t<3000&&a.t>ultimoCambio('/rest/v1/reparaciones?clientes(fotos(pruebas(')){anotarVersion(a.r);return structuredClone(a.d)}
+   const t=Date.now(),vacio=e=>{if(e.red)return [];throw e},previo=Promise.all([rows('fotos',`reparacion_id=eq.${id}&select=*&order=creado.asc`).catch(vacio),rows('pruebas',`reparacion_id=eq.${id}&select=*&order=creado.desc`).catch(vacio)]);previo.catch(()=>{});
+   const {clientes:c,...r}=await one('reparaciones',id,'*,clientes(*)');anotarVersion(r);recordar(id,r.detalles);const [fs,ps]=await previo;
    const urls=await signedMany(fs.map(f=>f.archivo));fs.forEach((f,i)=>f.url=urls[i]);
-   return {...r,cliente_nombre:c?.nombre,cliente_telefono:c?.telefono,cliente_email:c?.email,fotos:fs,pruebas:ps.map(x=>({...x,resultados_json:JSON.stringify(x.resultados),dispositivo:JSON.stringify(x.dispositivo)}))}}
+   const d={...r,cliente_nombre:c?.nombre,cliente_telefono:c?.telefono,cliente_email:c?.email,fotos:fs,pruebas:ps.map(x=>({...x,resultados_json:JSON.stringify(x.resultados),dispositivo:JSON.stringify(x.dispositivo)}))};if(!sinRed)abierta={id,t,r,d:structuredClone(d)};return d}
   mt=p.match(/^\/api\/fotos\/(\d+)$/);if(mt&&m==='DELETE'){const f=await one('fotos',mt[1]);await removeObject(f.archivo);return del('fotos',mt[1])}
   if(p==='/api/pruebas'){if(m==='POST')return create('pruebas',{...body,resultados:body.resultados||{}});let query='select=*&order=creado.desc';if(q.get('reparacion_id'))query+=`&reparacion_id=eq.${q.get('reparacion_id')}`;return (await rows('pruebas',query)).map(x=>({...x,resultados_json:JSON.stringify(x.resultados)}))}
   throw Error('Ruta de datos no soportada: '+p)
  }
- window.Nube={ready,fresco,api,rest,rpc,entrar,cerrarSesion,editar,papelera,subir:upload,firmar:signedMany,get session(){return session},get sinRed(){return sinRed},get base(){return edicion?.base||null},get version(){return edicion?.version||null}};
+ addEventListener('pointerdown',()=>{hasta=0},true);addEventListener('keydown',()=>{hasta=0},true);
+ window.Nube={rapido(){hasta=performance.now()+1500;vistas.clear()},revisar(){for(const [k,v] of vistas)revisar(k,v.path,v.opt,v.s)},ready,fresco,api,rest,rpc,entrar,cerrarSesion,editar,papelera,subir:upload,firmar:signedMany,get session(){return session},get sinRed(){return sinRed},get base(){return edicion?.base||null},get version(){return edicion?.version||null}};
 })();
